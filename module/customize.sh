@@ -145,6 +145,11 @@ if [ -d /data/adb/lspd ] && [ -x /system/bin/pm ] && [ -x /system/bin/app_proces
         ui_print "- OShare 预配置返回 $rc，将在下次启动时自动重试"
     }
 fi
+if grant_mosey_permissions; then
+    ui_print "- 已授予 Mosey 运行时权限"
+else
+    ui_print "- 警告：部分 Mosey 运行时权限未授予：${grant_failed:-未知}；下次启动时重试"
+fi
 ui_print "- 已备份旧模块：$BACKUP"
 ui_print "- 合并包已暂存；当前运行会话继续使用已验证配置"
 ui_print "- 不会自动重启。临时 root 会随重启失效，先保留本次会话"

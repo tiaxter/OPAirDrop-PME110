@@ -25,6 +25,14 @@ DEPS = {
     'cxx.aar': ('https://repo.maven.apache.org/maven2/dev/rikka/ndk/thirdparty/cxx/1.2.0/cxx-1.2.0.aar', 'e5e4fdab7530f1ae5601c1458265e525f05bd43f885b691ee200d800fdd731f6'),
 }
 
+REQUIRED_OUTPUTS = [
+    'companion/OShareAirDrop.apk', 'kernel/mtk_wonder_bind.ko',
+    'kernel/15865446/mtk_wonder_bind.ko', 'kernel/16966461/mtk_wonder_bind.ko',
+    'kernel/16372235/mtk_wonder_bind.ko',
+    'payload/native/libmosey_local_service.so',
+    'payload/native/lsposed-setup.jar', 'webroot/index.html',
+]
+
 
 def run(*args):
     subprocess.run([str(a) for a in args], check=True)
@@ -118,10 +126,7 @@ def build_bridge(args):
 def package():
     module = ROOT/'module'
     verify_runtime_apk(module/'companion/OShareAirDrop.apk')
-    for required in ['companion/OShareAirDrop.apk', 'kernel/mtk_wonder_bind.ko',
-                     'kernel/15865446/mtk_wonder_bind.ko', 'kernel/16966461/mtk_wonder_bind.ko',
-                     'payload/native/libmosey_local_service.so',
-                     'payload/native/lsposed-setup.jar', 'webroot/index.html']:
+    for required in REQUIRED_OUTPUTS:
         if not (module/required).is_file():
             raise SystemExit(f'Missing build output: {required}')
     # Never publish private migration backups, device APKs or vendor binaries.
@@ -150,10 +155,7 @@ def package_full(bundle_path: str):
     bundle = Path(bundle_path).resolve()
     module = ROOT/'module'
     verify_runtime_apk(module/'companion/OShareAirDrop.apk')
-    for required in ['companion/OShareAirDrop.apk', 'kernel/mtk_wonder_bind.ko',
-                     'kernel/15865446/mtk_wonder_bind.ko', 'kernel/16966461/mtk_wonder_bind.ko',
-                     'payload/native/libmosey_local_service.so',
-                     'payload/native/lsposed-setup.jar', 'webroot/index.html']:
+    for required in REQUIRED_OUTPUTS:
         if not (module/required).is_file():
             raise SystemExit(f'Missing build output: {required}')
     for required in ['runtime/mosey_server', 'runtime/lib64/libmosey_daemon_ffi.so',

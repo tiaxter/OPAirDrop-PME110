@@ -36,6 +36,7 @@ KernelSU 中统一显示 **OPAirDrop PME110**，模块 ID 为 `opairshare_pme110
 | --- | --- | --- |
 | **Mosey `27391`** | `1.0.927074190` | 对应旧内核 `6.12.69-android16-6-g242e1a07f878-ab15865446-4k` |
 | **Mosey `60715`** | `1.0.980159239` | 对应新内核 `6.12.69-android16-6-gb1d12d482d76-ab16966461-4k`（兼容，早期完整包内置） |
+| **Mosey `60715` / `90343`** | 同上 / 见下 | 对应内核 `6.12.69-android16-6-g5fd39602326e-ab16372235-4k`（本分支新增；实机使用 `90343`，双向收发已确认） |
 | **Mosey `90343`** | `1.0.1019059359` | **当前完整包内置版本**（`v1.1.12+` 默认挂载锁定；`v1.1.11+` 起适配） |
 | **Google Play 服务（GMS）** | 无硬编码版本限制（实测 `26.49.34` / `264934035`） | 模块不锁定特定 GMS 版本号，仅依赖国行 GMS feature 解锁（已随包内置过滤配置）；系统底包实测为 `26.45.31` / `264531035`。真正影响兼容性的是上方 `com.google.android.mosey` 的 `versionCode`。 |
 
@@ -51,7 +52,7 @@ KernelSU 中统一显示 **OPAirDrop PME110**，模块 ID 为 `opairshare_pme110
 
 1. 确认已安装并启用 **Zygisk、LSPosed 与系统挂载元模块**（如 Hybrid Mount）。
 2. 在 KernelSU 安装最新完整发布包 `OPAirDrop-PME110-v1.1.19.zip`（内置已验证的 Mosey `90343` 全套分包与 MTK 原厂运行时，Git 源码不含厂商二进制）。
-3. 安装器会自动校验设备和内核、将 Mosey 锁定为 `90343`（若此前被 Play 商店自动升级到未支持版本，会先回退再安装），并准备权限白名单与 GMS 配置。
+3. 安装器会自动校验设备和内核、将 Mosey 锁定为 `90343`（若此前被 Play 商店自动升级到未支持版本，会先回退再安装），并准备权限白名单与 GMS 配置，自动授予 Mosey 所需的运行时权限（失败时在下次启动重试）。
 4. 三个旧模块与桥接 APK 会备份到 `/data/adb/opairshare_pme110/backups/`，路径记录在 `latest-backup`。
 5. 完成后旧模块标记为停用并待移除，在下一次软重启/启动由 KernelSU 完成替换。
    当前会话的挂载、原厂服务和已加载驱动继续保留，不会被安装器中断。
@@ -120,6 +121,16 @@ MTK Wonder 在 Ch 6 上的物理速率并不低（HT20 2SS MCS11，约 78 Mbps�
 - **`send returned 13` 过期目标报错（`v1.1.14`）**：`Mosey` 返回 `13`（找不到对应活跃控制器）时自动从列表移除该失效目标并提示「设备状态已过期，请稍后重试」。
 - **冷启动握手风暴与首次打开发现不稳定（`v1.1.17`–`v1.1.19`）**：`BridgeMessenger` 改为复用单例 `server` `Messenger` 并去重重复 `attach()`，每次打开互传强制下发 `discover_start`，通道启动后 `600ms` 防抖补发发现脉冲。`mosey` 就绪后打开分享面板约 `0.26~0.54s` 即可发现设备。
 
+### KernelSU「Kernel umount」（未证实的假设）
+
+在内核 `ab16372235` 的 PME110（KernelSU-Next + Hybrid Mount）上，Mosey 曾在启动时崩溃，
+日志为 `GraphicsEnvironment.queryAngleChoice` 的 `NullPointerException`。目前的**假设**是 KernelSU 的
+「Kernel umount」对 Mosey 隐藏了本模块挂载的文件；**尚未证实**。遇到相同崩溃时，可先关闭该选项并重启 Mosey 再试。
+
+> 🇮🇹 **Nota (ipotesi non confermata):** con KernelSU-Next, l'opzione «Kernel umount» potrebbe nascondere a Mosey
+> i file montati dal modulo e causarne il crash (`NullPointerException` in `GraphicsEnvironment.queryAngleChoice`).
+> Se compare questo crash, prova a disattivare l'opzione e a riavviare Mosey.
+
 ### 使用注意
 
 - 请保持手机 **蓝牙开启**。Wi-Fi 可开可关。
@@ -155,7 +166,7 @@ python3 tools/pme110/check_runtime.py module/companion/OShareAirDrop.apk
 python3 tools/pme110/smoke_android.py
 
 # 按 kernel/mtk-pme110/README.md 构建精确内核绑定，分别放入
-# module/kernel/15865446/ 与 module/kernel/16966461/。
+# module/kernel/15865446/、module/kernel/16966461/ 与 module/kernel/16372235/。
 python3 tests/pme110/test_migration.py
 python3 tools/pme110/build.py package
 ```

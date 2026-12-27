@@ -16,6 +16,17 @@ tar -xf kheaders.tar.xz -C headers
 cp build/mtk_wonder_bind.ko ../../module/kernel/
 ```
 
+## 内核 `ab16372235`
+
+`6.12.69-android16-6-g5fd39602326e-ab16372235-4k` 的绑定使用 `import-crcs-16372235.json`（取自该机 boot.img）
+与 `module-16372235.lds.S`，以 clang-19 / ld.lld-19 编译，并附加 `-ffixed-x18`（`build_module.py --fixed-x18`）。
+必须使用该内核自己的 kheaders；本目录的 `kheaders.tar.xz` 属于旧内核，不能替代。
+产物放入 `module/kernel/16372235/`，SHA256 为
+`7bce6bdb3d8411d8d857f46d4a0528e3af8fca9048972416bdbb7c5761dcb63c`；
+已在实机以 `activate=0` 试加载，随后正常使用。
+
+## 工具链
+
 需要支持 AArch64 / KCFI 的 Clang。原实测产物 SHA256 为
 `081a0f4d1019e2f6aa297a5a7aaec7f54f5e54e3e45971fcd2386ff9be676590`。
 更换编译器可能得到不同二进制，应记录工具链身份；构建成功不等于硬件兼容。

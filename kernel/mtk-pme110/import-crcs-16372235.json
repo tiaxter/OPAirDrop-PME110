@@ -1,0 +1,122 @@
+{
+  "__kmalloc_cache_noprof": {
+    "crc": 792047100,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "_printk": {
+    "crc": 381006365,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "kfree": {
+    "crc": 825597584,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "kmalloc_caches": {
+    "crc": 1405484166,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "kstrdup": {
+    "crc": 986513139,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "mem_alloc_profiling_key": {
+    "crc": 2397147789,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "module_layout": {
+    "crc": 2038377278,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "of_add_property": {
+    "crc": 1328152259,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "of_find_device_by_node": {
+    "crc": 164419987,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "of_find_node_opts_by_path": {
+    "crc": 3073841476,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "of_find_property": {
+    "crc": 441009236,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "of_get_next_child": {
+    "crc": 237692090,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "of_remove_property": {
+    "crc": 1328152259,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "param_ops_bool": {
+    "crc": 3505689451,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "param_ops_charp": {
+    "crc": 3505689451,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "platform_device_add": {
+    "crc": 3359830732,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "platform_device_alloc": {
+    "crc": 100235907,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "platform_device_put": {
+    "crc": 4047584541,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "platform_device_unregister": {
+    "crc": 4047584541,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  },
+  "put_device": {
+    "crc": 3939855674,
+    "sources": [
+      "boot.img ab16372235 kernel export table (crcs.json)"
+    ]
+  }
+}

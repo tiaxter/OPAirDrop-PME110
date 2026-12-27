@@ -75,6 +75,12 @@ set_perm_recursive() { :; }
 getprop() { case "$1" in ro.product.model) echo "$TEST_MODEL";; ro.board.platform) echo mt6993;; esac; }
 uname() { echo "$TEST_KERNEL"; }
 pm() {
+    if [ "$1" = grant ]; then
+        [ "$2 $3 $4" = '--user 0 com.google.android.mosey' ] || exit 99
+        [ "$5" != "$TEST_DENY_GRANT" ] || { echo 'SecurityException'; exit 255; }
+        echo "$5" >> "$TEST_GRANTS"
+        return 0
+    fi
     [ "$1" = path ] || exit 99
     case "$2" in
         com.google.android.mosey) echo "package:$MODPATH/product/priv-app/MoseyApp/base.apk" ;;
@@ -86,6 +92,8 @@ dumpsys() { echo 'Hidden system packages: versionCode=27391 minSdk=36'; }
 . "$MODPATH/customize.sh"
 ''')
         self.environment['TEST_BRIDGE'] = str(self.original_bridge)
+        self.grants = self.root/'grants'
+        self.environment |= dict(TEST_GRANTS=str(self.grants), TEST_DENY_GRANT='')
         self.refresh_sums()
 
     def tearDown(self):
@@ -135,6 +143,37 @@ dumpsys() { echo 'Hidden system packages: versionCode=27391 minSdk=36'; }
         backup = Path((state/'latest-backup').read_text().strip())
         self.assertTrue((backup/'backup-complete').is_file())
         self.assertFalse((backup/'bridge.apk').exists())
+
+    def test_install_grants_mosey_runtime_permissions(self):
+        xml = ROOT/'module/privapp/etc/default-permissions/default-permissions-opairshare-mosey.xml'
+        expected = re.findall(r'<permission name="([^"]+)"', xml.read_text())
+        self.assertIn('android.permission.BLUETOOTH_SCAN', expected)
+        result = self.run_installer()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.grants.read_text().split(), expected)
+        self.assertFalse((self.root/'data/adb/opairshare_pme110/mosey-grants-pending').exists())
+
+    def test_denied_permission_is_reported_and_left_for_boot(self):
+        self.environment['TEST_DENY_GRANT'] = 'android.permission.NEARBY_WIFI_DEVICES'
+        result = self.run_installer()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn('NEARBY_WIFI_DEVICES', result.stdout)
+        self.assertIn('android.permission.ACCESS_MEDIA_LOCATION', self.grants.read_text())
+        self.assertTrue((self.root/'data/adb/opairshare_pme110/mosey-grants-pending').exists())
+
+    def test_package_requires_every_kernel_module(self):
+        common = (ROOT/'module/bin/common.sh').read_text()
+        build = (ROOT/'tools/pme110/build.py').read_text()
+        directories = re.findall(r'KERNEL_MODULE=\$MODDIR/(kernel/\d+/mtk_wonder_bind\.ko)', common)
+        self.assertEqual(len(directories), 3)
+        for path in directories:
+            self.assertIn(f"'{path}'", build)
+
+    def test_kernel_16372235_accepts_mosey_90343(self):
+        self.environment['TEST_KERNEL'] = '6.12.69-android16-6-g5fd39602326e-ab16372235-4k'
+        self.environment['TEST_MOSEY'] = '90343'
+        result = self.run_installer()
+        self.assertEqual(result.returncode, 0, result.stdout)
 
     def test_new_kernel_installs_mosey_60715(self):
         self.environment['TEST_KERNEL'] = '6.12.69-android16-6-gb1d12d482d76-ab16966461-4k'
@@ -198,6 +237,7 @@ dumpsys() { echo 'Hidden system packages: versionCode=27391 minSdk=36'; }
         for kernel, mosey, directory in [
             ('6.12.69-android16-6-g242e1a07f878-ab15865446-4k', '27391', '15865446'),
             ('6.12.69-android16-6-gb1d12d482d76-ab16966461-4k', '60715', '16966461'),
+            ('6.12.69-android16-6-g5fd39602326e-ab16372235-4k', '60715', '16372235'),
         ]:
             probe = subprocess.run(
                 ['sh', '-c', 'KERNEL="$1"; uname() { echo "$KERNEL"; }; MODDIR="$2"; STATE="$3"; '

@@ -28,6 +28,8 @@ def main():
     inputs.add_argument("--donor-dir", type=Path)
     inputs.add_argument("--recorded-crcs", type=Path,
                         help="Previously recorded CRC provenance JSON, verified on this kernel")
+    p.add_argument("--fixed-x18", action="store_true",
+                   help="Reserve x18 (shadow call stack) explicitly; used for ab16372235")
     p.add_argument("--extra-donor", action="append", default=[], type=Path)
     a = p.parse_args()
     root = Path(__file__).resolve().parent
@@ -46,6 +48,8 @@ def main():
               '-DKBUILD_BASENAME="mtk_wonder_bind"', "-mgeneral-regs-only", "-ffreestanding",
               "-fno-pic", "-fno-stack-protector", "-fsanitize=kcfi",
               "-fsanitize-cfi-icall-experimental-normalize-integers", "-O2", "-Wall", "-Werror"]
+    if a.fixed_x18:
+        flags.append("-ffixed-x18")
     obj = out / "mtk_wonder_bind.o"
     run(flags + ["-c", root / "mtk_wonder_bind.c", "-o", obj])
     with obj.open("rb") as f:
