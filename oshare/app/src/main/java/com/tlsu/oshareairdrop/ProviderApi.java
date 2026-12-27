@@ -420,6 +420,7 @@ public final class ProviderApi {
 
     private static void ensureDiscovery() {
         if (discovering) {
+            forgetVanishedTargets();
             for (Object target : TARGETS.values()) onTargetFound(target);
             if (panelDiscovery && !isTransferBusy()) {
                 refreshDiscoveryWakeup();
@@ -463,6 +464,27 @@ public final class ProviderApi {
             json.put("code", code);
             emit("discovery_started", json);
         } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * A stop, such as a channel switch, detaches Mosey's listener, so later losses are
+     * never reported. Compare with Mosey's own lists before showing remembered peers.
+     */
+    private static void forgetVanishedTargets() {
+        if (!v90343()) return;
+        try {
+            java.util.Set<Object> known = new java.util.HashSet<>();
+            for (Object sender : (Iterable<?>) field(provider(), "b")) {
+                if (!sender.getClass().getName().equals("ccr")) return;
+                known.addAll(((Map<?, ?>) field(sender, "u")).keySet()); // discovered
+                known.addAll(((Map<?, ?>) field(sender, "v")).keySet()); // recently lost, may return
+            }
+            for (Map.Entry<Long, Object> entry : TARGETS.entrySet())
+                if (!known.contains(entry.getKey())) onTargetLost(entry.getValue());
+        } catch (RuntimeException changing) {
+            // Mosey may be updating the lists; keep the peers until the next request.
+            Log.w(TAG, "peer list comparison deferred", changing);
         }
     }
 
@@ -788,7 +810,7 @@ public final class ProviderApi {
                     }
                     if (descriptor.canDetectErrors()) descriptor.checkError();
                     if (size > 0 && file.length() != size - offset)
-                        throw new java.io.IOException("La dimensione del file è cambiata, seleziona di nuovo i file da inviare");
+                        throw new java.io.IOException(Text.get("file_changed"));
                     bytes = Math.addExact(bytes, file.length());
                 }
                 if (modern()) {
@@ -811,6 +833,12 @@ public final class ProviderApi {
                 deleteTree(directory);
             }
         }
+    }
+
+    /** Copies left by a killed process. Runs on the bridge worker before any new send. */
+    static void cleanupAbandonedOutgoing() {
+        File root = new File(HostContext.get().getCacheDir(), "oshare-outgoing");
+        if (root.isDirectory()) deleteTree(root);
     }
 
     private static void deleteTree(File file) {

@@ -79,7 +79,7 @@ final class IncomingReceiver {
         } catch (Throwable failure) {
             Log.e(Entry.TAG, "incoming callback failed", failure);
             if (task != null && !task.terminal) {
-                cleanup(task, "b", "failed", "Impossibile elaborare l'aggiornamento di ricezione: " + failure.getMessage());
+                cleanup(task, "b", "failed", Text.get("receive_failed") + ": " + failure.getMessage());
             }
         }
     }
@@ -87,9 +87,9 @@ final class IncomingReceiver {
     static void action(String action, long id, String session) {
         IncomingTransfers.Task<Object> task = TASKS.require(id, session);
         if ("accept".equals(action)) {
-            if (!ReceiveController.acceptingExisting()) throw new IllegalStateException("Ricezione disattivata o interfaccia disconnessa");
+            if (!ReceiveController.acceptingExisting()) throw new IllegalStateException(Text.get("receive_off"));
             if (SystemClock.elapsedRealtime() - task.created > 60_000)
-                throw new IllegalStateException("Tempo scaduto per la richiesta di ricezione");
+                throw new IllegalStateException(Text.get("request_expired"));
             TASKS.accept(id, session);
             try { ProviderApi.receiveAction("a", task.target); }
             catch (RuntimeException failure) {
@@ -97,11 +97,11 @@ final class IncomingReceiver {
             }
             emit(task);
         } else if ("deny".equals(action)) {
-            if (!"pending".equals(task.phase)) throw new IllegalStateException("Trasferimento già accettato, usa Annulla");
-            cleanup(task, "c", "rejected", "Ricezione rifiutata");
+            if (!"pending".equals(task.phase)) throw new IllegalStateException(Text.get("request_handled"));
+            cleanup(task, "c", "rejected", Text.get("declined"));
         } else {
-            if ("publishing".equals(task.phase)) throw new IllegalStateException("Salvataggio dei file in corso, attendi il completamento");
-            cleanup(task, "b", "cancelled", "Ricezione annullata");
+            if ("publishing".equals(task.phase)) throw new IllegalStateException(Text.get("saving"));
+            cleanup(task, "b", "cancelled", Text.get("cancelled"));
         }
     }
 
@@ -118,10 +118,10 @@ final class IncomingReceiver {
                 if (output != null) {
                     RETRYABLE.remove(task.session);
                     PUBLISHED.put(task.session, output);
-                    TASKS.finish(task, "complete", "File salvati");
+                    TASKS.finish(task, "complete", Text.get("saved"));
                 } else {
                     RETRYABLE.add(task.session);
-                    TASKS.finish(task, "failed", "File ricevuti, ma salvataggio non riuscito: " + failure.getMessage());
+                    TASKS.finish(task, "failed", Text.get("save_failed") + ": " + failure.getMessage());
                 }
                 emit(task);
             });
@@ -132,7 +132,7 @@ final class IncomingReceiver {
         IncomingTransfers.Task<Object> task = TASKS.current(id);
         if (task == null || !task.session.equals(session) || !task.terminal
                 || !RETRYABLE.contains(session) || task.status != 1006 || !"failed".equals(task.phase) || TASKS.busy())
-            throw new IllegalStateException("Impossibile riprovare questa ricezione");
+            throw new IllegalStateException(Text.get("action_failed"));
         task.terminal = false; task.phase = "publishing"; task.message = "";
         emit(task); publish(task);
     }
@@ -170,7 +170,7 @@ final class IncomingReceiver {
             if (CLEANUP.containsKey(task.session)) { advanceCleanup(task); continue; }
             if (task.terminal || !"pending".equals(task.phase)) continue;
             if (admit && now - task.created < 60_000) continue;
-            cleanup(task, "c", admit ? "expired" : "rejected", admit ? "Tempo scaduto per la richiesta di ricezione" : "Ricezione disattivata");
+            cleanup(task, "c", admit ? "expired" : "rejected", admit ? Text.get("request_expired") : Text.get("receive_off"));
         }
     }
 

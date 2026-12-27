@@ -317,18 +317,18 @@ final class OShareNativeTransferPresenter {
         boolean progress = !bootstrap && !terminal && !scopedConfirm;
         int value = Math.max(0, Math.min(100, event.optInt("progress")));
         String phase = event.optString("phase");
-        String capsule = invite ? "In arrivo" : phase.equals("publishing") ? "Salvataggio"
-                : phase.equals("verifying") ? "Verifica" : terminal ? (event.optBoolean("published") ? "Ricevuto" : "Terminato")
+        String capsule = invite ? Text.get("incoming") : phase.equals("publishing") ? Text.get("saving")
+                : phase.equals("verifying") ? Text.get("verifying") : terminal ? (event.optBoolean("published") ? Text.get("received") : Text.get("ended"))
                 : value + "%";
         data.put("instanceId", card.instance).put("capsule_title", capsule).put("panel_title", title)
-                .put("detailsText", summary + (invite && !scopedConfirm ? "\nTocca l'icona di avanzamento per vedere la richiesta" : ""))
+                .put("detailsText", summary + (invite && !scopedConfirm ? "\n" + Text.get("tap_icon") : ""))
                 .put("showCancel", !bootstrap && scopedConfirm).put("showConfirm", !bootstrap && scopedConfirm)
                 .put("isE4Show", false).put("showD1", true).put("isB0Show", true)
                 .put("isShowProcess", progress).put("progress", invite ? 0 : value)
                 .put("isShowPreview", false).put("isReceiving", !terminal)
                 .put("isShowLottie", !bootstrap && terminal).put("playLottie", true)
                 .put("repeat", terminal ? 0 : -1).put("stop", false)
-                .put("accept", "Accetta").put("reject", "Rifiuta").put("accept_text", "Accetta").put("reject_text", "Rifiuta")
+                .put("accept", Text.get("accept")).put("reject", Text.get("decline")).put("accept_text", Text.get("accept")).put("reject_text", Text.get("decline"))
                 .put("icon_process_d", "{{$r('images." + (card.scene.equals("transfer") ? "cancel" : "download") + "')}}");
         boolean success = terminal && event.optBoolean("published");
         data.put("state_capsule", "{{$r('lotties." + (success ? "success_capsule" : "fail_capsule") + "')}}")
@@ -346,7 +346,7 @@ final class OShareNativeTransferPresenter {
                 .put("send_capsule_title", event.optString("capsule"))
                 .put("send_panel_title", title).put("send_assist_text", summary)
                 .put("progress", Math.max(0, Math.min(100, event.optInt("progress"))))
-                .put("cancel_text", "Annulla").put("isShowBtn", false).put("isE4Show", false)
+                .put("cancel_text", Text.get("cancel")).put("isShowBtn", false).put("isE4Show", false)
                 .put("isShowProcess", active).put("isShowLottie", !bootstrap && terminal)
                 .put("isB0Show", true).put("showB", false).put("playLottie", true)
                 .put("icon_logo_d1", "{{$r('images.logo_d1')}}")

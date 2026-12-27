@@ -673,15 +673,42 @@ final class NativeNetworkLease {
         boolean legacy = Mosey27391.supported(loader);
         boolean v90343 = Mosey90343.supported(loader);
         // Ensure cached country code exists on a fresh daemon so wondertap_init never fails with flags=0x7.
-        try {
-            Method update = active.getClass().getMethod(legacy ? "c" : "d", String.class, byte[].class);
-            update.invoke(active, "CN", new byte[0]);
-        } catch (Throwable ignored) {}
+        String country = deviceCountry(HostContext.get());
+        updateCountry(active, legacy, country);
         byte[] config = legacy ? null
                 : DiscoveryChannels.buildStartMoseyConfig(channel, connectedWifiFrequency());
         Method start = active.getClass().getMethod(legacy ? "d" : (v90343 ? "e" : "f"),
                 int[].class, IBinder.class, byte[].class);
-        start.invoke(active, new int[]{channel}, TOKEN, config);
+        try { start.invoke(active, new int[]{channel}, TOKEN, config); }
+        catch (java.lang.reflect.InvocationTargetException rejected) {
+            if (WifiCountry.FALLBACK.equals(country)) throw rejected;
+            // Never lose sharing because the driver refuses a local regulatory domain.
+            Log.w(TAG, "NATIVE_COUNTRY " + country + " rejected; retrying with " + WifiCountry.FALLBACK, rejected);
+            updateCountry(active, legacy, WifiCountry.FALLBACK);
+            start.invoke(active, new int[]{channel}, TOKEN, config);
+        }
+    }
+
+    private static String deviceCountry(android.content.Context context) {
+        String network = null, sim = null, wifi = null;
+        try {
+            var telephony = context.getSystemService(android.telephony.TelephonyManager.class);
+            network = telephony.getNetworkCountryIso();
+            sim = telephony.getSimCountryIso();
+        } catch (Throwable unavailable) { /* Tablets and airplane mode have no network country. */ }
+        try {
+            var manager = context.getSystemService(android.net.wifi.WifiManager.class);
+            wifi = (String) manager.getClass().getMethod("getCountryCode").invoke(manager);
+        } catch (Throwable unavailable) { /* Hidden API; optional. */ }
+        return WifiCountry.select(network, sim, wifi);
+    }
+
+    private static void updateCountry(Object active, boolean legacy, String country) {
+        try {
+            active.getClass().getMethod(legacy ? "c" : "d", String.class, byte[].class)
+                    .invoke(active, country, new byte[0]);
+            Log.i(TAG, "NATIVE_COUNTRY " + country);
+        } catch (Throwable failure) { Log.w(TAG, "NATIVE_COUNTRY update failed: " + country, failure); }
     }
 
     private static boolean isMoseyInterfaceUp() {

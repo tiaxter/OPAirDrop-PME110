@@ -23,6 +23,12 @@ public final class ShareModeTest {
         }
         check(ShareMode.OSHARE.nativeResult("d") != 0, "disabled send reported success");
         check(ShareMode.OSHARE.nativeResult("h") == 0, "native stop could stop bridge advertising");
+        String[] names90343 = {"p", "j", "h", "f", "i", "g", "d", "a", "b", "c", "l"};
+        String[] canonical = {"g", "k", "i", "f", "j", "h", "d", "a", "b", "c", "m"};
+        for (int i = 0; i < canonical.length; i++) {
+            check(ShareMode.canonical(names90343[i], true).equals(canonical[i]), "90343 name " + names90343[i]);
+            check(ShareMode.canonical(canonical[i], false).equals(canonical[i]), "60715 name " + canonical[i]);
+        }
         try { ShareMode.bridgeCall(() -> { throw new Exception("expected"); }); }
         catch (Exception expected) {}
         check(ShareMode.OSHARE.nativeResult("d") != null, "failed call leaked bridge marker");

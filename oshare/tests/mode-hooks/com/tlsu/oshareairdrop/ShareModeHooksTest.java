@@ -37,6 +37,37 @@ public final class ShareModeHooksTest {
         public int m(String path) { return 0; }
     }
 
+    static class Controller90343 {
+        public int p(Callback callback, Options options) { return 0; }
+        public int j(Options options) { return 0; }
+        public int h() { return 0; }
+        public int f(Options options, Callback callback) { return 0; }
+        public int i(Options options) { return 0; }
+        public int g() { return 0; }
+        public int d(String name, Target target, Callback callback) { return 0; }
+        public int a(Target target) { return 0; }
+        public int b(Target target) { return 0; }
+        public int c(Target target) { return 0; }
+        public void l(String path) {}
+    }
+    static class Client90343 { void e(int[] channels, android.os.IBinder binder, byte[] config) {} }
+
+    static ClassLoader loader90343() {
+        return new ClassLoader(ShareModeHooksTest.class.getClassLoader()) {
+            @Override public Class<?> loadClass(String name) throws ClassNotFoundException {
+                return switch (name) {
+                    case "bxh" -> Client90343.class;
+                    case "bzf" -> Object.class;
+                    case "car" -> Controller90343.class;
+                    case "apz", "apy" -> Options.class;
+                    case "ceq", "aqo" -> Callback.class;
+                    case "com.google.android.gms.nearby.sharing.ShareTarget" -> Target.class;
+                    default -> super.loadClass(name);
+                };
+            }
+        };
+    }
+
     static ClassLoader loader(Class<?> controller) {
         return new ClassLoader(ShareModeHooksTest.class.getClassLoader()) {
             @Override public Class<?> loadClass(String name) throws ClassNotFoundException {
@@ -93,6 +124,18 @@ public final class ShareModeHooksTest {
             check(expected.getMessage().contains("Unsupported Mosey method"), "wrong contract failure");
         }
         check(incompatible.hooks.isEmpty(), "hooks changed before full contract validation");
+
+        Entry renamed = new Entry();
+        ShareModeHooks.install(renamed, loader90343(), ShareMode.BOTH);
+        check(renamed.hooks.size() == 11, "90343 contract failed to install");
+        SystemProperties.set(ShareMode.PROPERTY, "oshare");
+        for (String start : new String[]{"p", "j", "f", "i", "d", "a"})
+            check(renamed.hooks.get(start).intercept(() -> 7).equals(1), "90343 allowed native " + start);
+        for (String stop : new String[]{"h", "g"})
+            check(renamed.hooks.get(stop).intercept(() -> 7).equals(0), "90343 native stop " + stop);
+        check(renamed.hooks.get("l").intercept(() -> null) == null, "90343 void no-op returned a status");
+        SystemProperties.set(ShareMode.PROPERTY, "both");
+        check(renamed.hooks.get("p").intercept(() -> 7).equals(7), "90343 coexistence blocked discovery");
 
         Entry failing = new Entry();
         failing.failAfter = 4;

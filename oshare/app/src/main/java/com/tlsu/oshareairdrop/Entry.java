@@ -38,6 +38,12 @@ public final class Entry extends XposedModule {
 
     @Override
     public void onPackageLoaded(XposedModuleInterface.PackageLoadedParam param) {
+        Text.locales = () -> {
+            android.os.LocaleList list = android.os.LocaleList.getDefault();
+            java.util.ArrayList<java.util.Locale> result = new java.util.ArrayList<>();
+            for (int i = 0; i < list.size(); i++) result.add(list.get(i));
+            return result;
+        };
         if (!param.isFirstPackage()) return;
         if ("com.coloros.oshare".equals(param.getPackageName())) {
             try { hookOShareApplication(param.getDefaultClassLoader()); }
@@ -151,6 +157,7 @@ public final class Entry extends XposedModule {
             hookMoseyServiceClient(ProviderHolder.loader());
             NativeNetworkLease.install(this, ProviderHolder.loader());
             hookPermissionActivity(ProviderHolder.loader());
+            BridgeMessenger.execute(ProviderApi::cleanupAbandonedOutgoing);
             BridgeMessenger.install(app);
             if (Mosey27391.supported(ProviderHolder.loader())) {
                 OwnedOutgoingFiles.install(this, ProviderHolder.loader());
@@ -284,7 +291,7 @@ public final class Entry extends XposedModule {
 
     private void hookSharingController(ClassLoader cl) {
         try {
-            Class<?> metadataClass = cl.loadClass("buo");
+            Class<?> metadataClass = cl.loadClass(Mosey90343.supported(cl) ? "bus" : "buo");
             java.lang.reflect.Field deviceType = metadataClass.getDeclaredField("b");
             deviceType.setAccessible(true);
             Method buildTarget = metadataClass.getDeclaredMethod("a", long.class, boolean.class);
@@ -389,6 +396,8 @@ public final class Entry extends XposedModule {
      * discoverable mode AirDrop needs, matching the pre-27391 bridge behaviour.
      */
     private void hookProviderDiscovery(ClassLoader cl) {
+        // DiscoveryController owns the 90343 lifecycle; these are 27391 names.
+        if (Mosey90343.supported(cl)) return;
         try {
             Class<?> optionsClass = cl.loadClass("aic");
             Method start = cl.loadClass("bpo").getDeclaredMethod("m", cl.loadClass("bqx"), optionsClass);

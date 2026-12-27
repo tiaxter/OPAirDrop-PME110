@@ -9,9 +9,9 @@ public final class AirDropPresentation {
 
     public static String pendingLabel(int status) {
         switch (status) {
-            case 1001: return "Connessione al destinatario";
-            case 1002: return "Conferma su questo telefono";
-            case 1003: return "In attesa del destinatario";
+            case 1001: return Text.get("connecting");
+            case 1002: return Text.get("confirm_here");
+            case 1003: return Text.get("waiting_peer");
             default: return null;
         }
     }

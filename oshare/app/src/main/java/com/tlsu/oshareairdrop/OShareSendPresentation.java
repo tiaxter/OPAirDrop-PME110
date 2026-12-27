@@ -34,7 +34,7 @@ final class OShareSendPresentation {
         String message = "";
         Task(long id, String session, String name, int files, Intent panel) {
             this.id = id; state = new SendUiState(session); this.name = name;
-            contents = files == 0 ? "Testo o link" : files + " file";
+            contents = files == 0 ? Text.get("text_or_link") : Text.get("files", files);
             this.panel = panel;
         }
     }
@@ -108,7 +108,7 @@ final class OShareSendPresentation {
     static void disconnected() {
         for (Task task : new ArrayList<>(TASKS.values())) if (!task.state.terminal) {
             task.state.update(task.state.session, 1007, task.state.progress, true);
-            task.message = "Connessione al servizio AirDrop interrotta, ripeti l'invio";
+            task.message = Text.get("service_unavailable");
             render(task);
         }
     }
@@ -147,7 +147,7 @@ final class OShareSendPresentation {
     }
 
     private static String summary(Task task) {
-        return "Invio a " + task.name + "\n" + task.contents + (task.message.isEmpty() ? "" : "\n" + task.message);
+        return Text.get("send_to", task.name) + "\n" + task.contents + (task.message.isEmpty() ? "" : "\n" + task.message);
     }
 
     private static void notifyTask(Task task) {
@@ -155,7 +155,7 @@ final class OShareSendPresentation {
         try {
             NotificationManager manager = app.getSystemService(NotificationManager.class);
             if (manager == null) return;
-            NotificationChannel channel = new NotificationChannel(CHANNEL, "Invio AirDrop", NotificationManager.IMPORTANCE_LOW);
+            NotificationChannel channel = new NotificationChannel(CHANNEL, Text.get("channel_send"), NotificationManager.IMPORTANCE_LOW);
             channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
             manager.createNotificationChannel(channel);
             Notification.Builder builder = new Notification.Builder(app, CHANNEL)
@@ -174,7 +174,7 @@ final class OShareSendPresentation {
                             .putExtra("session", task.state.session);
                     PendingIntent action = PendingIntent.getBroadcast(app, task.notification, cancel,
                             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                    builder.addAction(new Notification.Action.Builder(null, "Annulla", action)
+                    builder.addAction(new Notification.Action.Builder(null, Text.get("cancel"), action)
                             .setAuthenticationRequired(true).build());
                 }
             }

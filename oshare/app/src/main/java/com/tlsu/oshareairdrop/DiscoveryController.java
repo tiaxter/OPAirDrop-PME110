@@ -39,8 +39,8 @@ final class DiscoveryController {
                 hooks.add(module.hook(controller.getDeclaredMethod("j", options)).intercept(chain -> {
                     if (DiscoverySession.internal()) return chain.proceed();
                     int requested = mode.getInt(chain.getArg(0));
-                    if (requested == 0 && ProviderApi.discoveryWanted(chain.getThisObject())) {
-                        module.log(Log.INFO, Entry.TAG, "DISCOVERY_90343 native idle; bridge discovery retained");
+                    if (requested != 1 && ProviderApi.discoveryWanted(chain.getThisObject())) {
+                        module.log(Log.INFO, Entry.TAG, "DISCOVERY_90343 native mode=" + requested + "; bridge discovery retained");
                         return 0;
                     }
                     return chain.proceed();

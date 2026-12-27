@@ -14,6 +14,8 @@ from check_runtime import verify_runtime_apk
 
 ROOT = Path(__file__).resolve().parents[2]
 PROPS = dict(line.split('=', 1) for line in (ROOT/'module/module.prop').read_text().splitlines() if '=' in line)
+# Release links belong to this fork; module.prop gets updateJson once it publishes releases.
+REPOSITORY = 'tiaxter/OPAirDrop-PME110'
 VERSION, CODE = PROPS['version'], int(PROPS['versionCode'])
 DEPS = {
     'api.aar': ('https://repo.maven.apache.org/maven2/io/github/libxposed/api/102.0.0/api-102.0.0.aar', '423484a6e1807e7a423c4b88fcd8176d104318259d91791877fed88fe91479d0'),
@@ -145,9 +147,9 @@ def package():
         for file in files+[module/'SHA256SUMS']:
             out.write(file, file.relative_to(module))
     (output.with_suffix('.zip.sha256')).write_text(f'{digest(output)}  {output.name}\n')
-    url = f'https://github.com/weijuns/OPAirDrop-PME110/releases/download/v{VERSION}/{output.name}'
+    url = f'https://github.com/{REPOSITORY}/releases/download/v{VERSION}/{output.name}'
     (ROOT/'build/update.json').write_text(json.dumps(dict(version=VERSION, versionCode=CODE,
-        zipUrl=url, changelog=f'https://github.com/weijuns/OPAirDrop-PME110/releases/download/v{VERSION}/changelog.md'), indent=2)+'\n')
+        zipUrl=url, changelog=f'https://github.com/{REPOSITORY}/releases/download/v{VERSION}/changelog.md'), indent=2)+'\n')
     print(f'Packaged {output.name}: {digest(output)}')
 
 
@@ -181,9 +183,9 @@ def package_full(bundle_path: str):
             for file in files+[stage/'SHA256SUMS']:
                 out.write(file, file.relative_to(stage))
         (output.with_suffix('.zip.sha256')).write_text(f'{digest(output)}  {output.name}\n')
-        url = f'https://github.com/weijuns/OPAirDrop-PME110/releases/download/v{VERSION}/{output.name}'
+        url = f'https://github.com/{REPOSITORY}/releases/download/v{VERSION}/{output.name}'
         (ROOT/'build/update.json').write_text(json.dumps(dict(version=VERSION, versionCode=CODE,
-            zipUrl=url, changelog=f'https://github.com/weijuns/OPAirDrop-PME110/releases/download/v{VERSION}/changelog.md'), indent=2)+'\n')
+            zipUrl=url, changelog=f'https://github.com/{REPOSITORY}/releases/download/v{VERSION}/changelog.md'), indent=2)+'\n')
         print(f'Packaged full {output.name}: {digest(output)}')
 
 

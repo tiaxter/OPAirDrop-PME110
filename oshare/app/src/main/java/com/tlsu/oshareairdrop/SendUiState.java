@@ -24,19 +24,19 @@ final class SendUiState {
     String label() {
         if (terminal) {
             switch (status) {
-                case 1006: return "Invio completato";
-                case 1008: return "Rifiutato dal destinatario";
-                case 1009: case 1018: return "Annullato";
-                case 1010: return "Tempo di invio scaduto";
-                case 1013: return "Spazio insufficiente sul destinatario";
-                default: return "Invio non riuscito";
+                case 1006: return Text.get("send_done");
+                case 1008: return Text.get("peer_declined");
+                case 1009: case 1018: return Text.get("cancelled");
+                case 1010: return Text.get("send_timeout");
+                case 1013: return Text.get("peer_no_space");
+                default: return Text.get("send_failed");
             }
         }
-        if (cancelling) return "Annullamento";
-        if (awaitingConfirmation) return "In attesa di conferma";
+        if (cancelling) return Text.get("cancelling");
+        if (awaitingConfirmation) return Text.get("await_confirm");
         String pending = AirDropPresentation.pendingLabel(status);
         if (pending != null) return pending;
-        return status == 1005 ? "Invio in corso " + progress + "%" : "Preparazione dell'invio";
+        return status == 1005 ? Text.get("sending", progress + "%") : Text.get("preparing");
     }
     String capsule() { return status == 1005 && !terminal && !cancelling && !awaitingConfirmation ? progress + "%" : label(); }
 }

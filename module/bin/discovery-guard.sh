@@ -85,7 +85,16 @@ fatal_stop() {
 }
 rm -f "$LAST_ERROR"
 echo "$(date '+%F %T') guard started pid=$$ poll=${POLL_SEC}s"
+# An empty version means that the package manager is not ready or Mosey is not
+# registered yet, unlike an unsupported version. Wait up to five minutes.
 init_mosey_ver=$(active_mosey_version)
+version_misses=0
+while [ -z "$init_mosey_ver" ] && [ "$version_misses" -lt 30 ]; do
+    version_misses=$((version_misses + 1))
+    sleep "$POLL_SEC"
+    init_mosey_ver=$(active_mosey_version)
+done
+version_misses=0
 if ! mosey_version_supported "$init_mosey_ver"; then
     fatal_stop "UNSUPPORTED_MOSEY" "检测到不支持的 Mosey 版本 ${init_mosey_ver:-未知}（已支持：${SUPPORTED_MOSEY_VERSIONS}），已自动停止守护进程以防卡顿发热。若被 Play 商店自动升级，请执行 pm uninstall-system-updates com.google.android.mosey 回退并关闭自动更新。"
 fi
@@ -212,7 +221,19 @@ read_app_state() {
         done < "/sys/fs/cgroup$group/cgroup.events" 2>/dev/null
     fi
 }
+restore_app() {
+    if [ "$reason" = daemon_changed ] && [ -n "$app_pid" ]; then
+        run_framework /system/bin/am force-stop "$APP"
+        sleep 1
+    fi
+    # DURATION is milliseconds. A short admission window, not a permanent exemption.
+    run_framework /system/bin/cmd deviceidle tempwhitelist -u 0 -d 20000 "$APP"
+    run_framework /system/bin/pm enable "$APP/.ExternalSharingService"
+    run_framework /system/bin/am startservice --user 0 -n "$APP/.ExternalSharingService"
+}
 tick=0
+last_reason=
+reason_repeats=0
 restart_count=0
 restart_window_start=0
 last_wt_rx=
@@ -224,9 +245,12 @@ while [ "$(getprop debug.opairshare.nativenet)" = 1 ] && [ ! -e "$MODDIR/disable
     # Periodically re-check Mosey version & hook errors without impacting standby wakeups.
     if [ $((tick % 6)) -eq 0 ]; then
         cur_mosey_ver=$(active_mosey_version)
-        if ! mosey_version_supported "$cur_mosey_ver"; then
+        if [ -z "$cur_mosey_ver" ]; then version_misses=$((version_misses + 1)); else version_misses=0; fi
+        if ! mosey_version_supported "$cur_mosey_ver" && { [ -n "$cur_mosey_ver" ] || [ "$version_misses" -ge 5 ]; }; then
             fatal_stop "UNSUPPORTED_MOSEY" "检测到不支持的 Mosey 版本 ${cur_mosey_ver:-未知}（已支持：${SUPPORTED_MOSEY_VERSIONS}），已自动停止守护进程以防卡顿发热。若被 Play 商店自动升级，请卸载更新回退并关闭自动更新。"
         fi
+        trim_log "$LOG"
+        trim_log "$BASE/server.log"
         hook_err_hits=$(logcat -d -s OShareAirDrop:E -t 80 2>/dev/null | grep -cE '(NoSuchMethodException|ClassNotFoundException|NoSuchFieldException)' || true)
         case "$hook_err_hits" in ''|*[!0-9]*) hook_err_hits=0 ;; esac
         if [ "$hook_err_hits" -ge 3 ]; then
@@ -267,16 +291,16 @@ while [ "$(getprop debug.opairshare.nativenet)" = 1 ] && [ ! -e "$MODDIR/disable
     elif [ "$adj" -ge 900 ]; then reason=cached;
     elif [ -n "$last_server" ] && [ "$server_pid" != "$last_server" ]; then reason=daemon_changed; fi
     if [ -n "$reason" ]; then
-        echo "$(date '+%F %T') restore reason=$reason app=$app_pid adj=$adj frozen=$frozen daemon=$server_pid"
-        if [ "$reason" = daemon_changed ] && [ -n "$app_pid" ]; then
-            run_framework /system/bin/am force-stop "$APP"
-            sleep 1
+        # The same state can persist for hours: log its start and then every 30 polls.
+        if [ "$reason" = "$last_reason" ]; then reason_repeats=$((reason_repeats + 1)); else reason_repeats=0; fi
+        if [ $((reason_repeats % 30)) -eq 0 ]; then
+            echo "$(date '+%F %T') restore reason=$reason app=$app_pid adj=$adj frozen=$frozen daemon=$server_pid repeats=$reason_repeats"
+            restore_app
+        else
+            restore_app >/dev/null 2>&1
         fi
-        # DURATION is milliseconds. A short admission window, not a permanent exemption.
-        run_framework /system/bin/cmd deviceidle tempwhitelist -u 0 -d 20000 "$APP"
-        run_framework /system/bin/pm enable "$APP/.ExternalSharingService"
-        run_framework /system/bin/am startservice --user 0 -n "$APP/.ExternalSharingService"
     fi
+    last_reason=$reason
     if [ "$app_pid" != "$last_app" ] || [ "$server_pid" != "$last_server" ]; then
         echo "$(date '+%F %T') processes app=$app_pid daemon=$server_pid"
     fi

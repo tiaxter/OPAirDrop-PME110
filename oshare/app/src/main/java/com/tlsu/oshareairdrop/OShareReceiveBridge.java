@@ -88,7 +88,7 @@ public final class OShareReceiveBridge {
                     // singleInstance native receive owns this Activity; do not replace its Intent or UI.
                     if (tagged(intent)) {
                         launching = "";
-                        Toast.makeText(activity, "OShare sta gestendo un'altra ricezione, apri AirDrop dalla notifica più tardi", Toast.LENGTH_LONG).show();
+                        Toast.makeText(activity, Text.get("receive_busy"), Toast.LENGTH_LONG).show();
                         return null;
                     }
                     return chain.proceed();
@@ -221,7 +221,7 @@ public final class OShareReceiveBridge {
             try {
                 onEvent(new JSONObject(task.json.toString()).put("status", 1007).put("phase", "failed")
                         .put("terminal", true).put("retryable", false)
-                        .put("message", "Connessione di ricezione interrotta, ripeti l'invio"));
+                        .put("message", Text.get("service_unavailable")));
             } catch (Exception failure) { log("receive disconnect cleanup failed", failure); }
         }
     }
@@ -235,7 +235,7 @@ public final class OShareReceiveBridge {
                 // Keep the latch after successful submission until authoritative state arrives.
                 if (!event.optBoolean("ok")) {
                     SUBMITTED.remove(token);
-                    Toast.makeText(app, event.optString("error", event.optString("message", "Operazione di ricezione non riuscita")), Toast.LENGTH_SHORT).show();
+                    Toast.makeText(app, event.optString("error", event.optString("message", Text.get("action_failed"))), Toast.LENGTH_SHORT).show();
                     Screen screen = currentScreen();
                     if (screen != null && token.equals(screen.session)) { screen.phase = ""; screen.render(); }
                 }
@@ -332,7 +332,7 @@ public final class OShareReceiveBridge {
         try {
             NotificationManager notifications = app.getSystemService(NotificationManager.class);
             if (notifications == null) return;
-            NotificationChannel channel = new NotificationChannel(CHANNEL, "Ricezione AirDrop", NotificationManager.IMPORTANCE_HIGH);
+            NotificationChannel channel = new NotificationChannel(CHANNEL, Text.get("channel_receive"), NotificationManager.IMPORTANCE_HIGH);
             channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
             notifications.createNotificationChannel(channel);
             PendingIntent open = PendingIntent.getActivity(app, task.notification, intent(task).putExtra(EXTRA_DETAILS, true),
@@ -360,7 +360,7 @@ public final class OShareReceiveBridge {
 
     private static boolean command(String name, Task task) {
         try {
-            if (server == null || !server.getBinder().isBinderAlive()) throw new IllegalStateException("Mosey non è ancora connesso");
+            if (server == null || !server.getBinder().isBinderAlive()) throw new IllegalStateException(Text.get("service_unavailable"));
             String request = java.util.UUID.randomUUID().toString();
             JSONObject json = new JSONObject().put("cmd", name).put("requestId", request);
             if (task != null) {
@@ -382,7 +382,7 @@ public final class OShareReceiveBridge {
             return true;
         } catch (Throwable failure) {
             log("receive command failed: " + name, failure);
-            if (task != null) Toast.makeText(app, "Connessione AirDrop interrotta, riprova più tardi", Toast.LENGTH_SHORT).show();
+            if (task != null) Toast.makeText(app, Text.get("service_unavailable"), Toast.LENGTH_SHORT).show();
             return false;
         }
     }
@@ -402,7 +402,7 @@ public final class OShareReceiveBridge {
             if (!"content".equals(uri.getScheme())) continue;
             uris.add(uri);
             String next = file.optString("mime", "application/octet-stream");
-            labels.add(file.optString("name", "File " + uris.size()));
+            labels.add(file.optString("name", Text.get("file") + " " + uris.size()));
             types.add(next);
             mime = mime == null ? next : mime.equals(next) ? mime : "*/*";
         }
@@ -413,10 +413,10 @@ public final class OShareReceiveBridge {
             if (uris.size() > 1) {
                 CharSequence[] names = new CharSequence[uris.size()];
                 for (int i = 0; i < names.length; i++) names[i] = labels.get(i);
-                new android.app.AlertDialog.Builder(activity).setTitle("Apri i file ricevuti")
+                new android.app.AlertDialog.Builder(activity).setTitle(Text.get("open_file"))
                         .setItems(names, (dialog, which) -> viewFile(activity, uris.get(which), types.get(which))).show();
             } else viewFile(activity, uris.get(0), mime == null ? "*/*" : mime);
-        } catch (Throwable failure) { Toast.makeText(activity, "Impossibile aprire il file", Toast.LENGTH_SHORT).show(); }
+        } catch (Throwable failure) { Toast.makeText(activity, Text.get("file_open_failed"), Toast.LENGTH_SHORT).show(); }
     }
 
     private static void viewFile(Activity activity, Uri uri, String mime) {
@@ -424,8 +424,8 @@ public final class OShareReceiveBridge {
             Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             view.setClipData(ClipData.newRawUri("AirDrop", uri));
-            activity.startActivity(Intent.createChooser(view, "Apri file"));
-        } catch (Throwable failure) { Toast.makeText(activity, "Nessuna app può aprire questo file", Toast.LENGTH_SHORT).show(); }
+            activity.startActivity(Intent.createChooser(view, Text.get("open_file")));
+        } catch (Throwable failure) { Toast.makeText(activity, Text.get("no_app"), Toast.LENGTH_SHORT).show(); }
     }
 
     private static void log(String text, Throwable failure) {
@@ -463,35 +463,35 @@ public final class OShareReceiveBridge {
             try {
                 Object builder = roles.builder.newInstance(activity);
                 roles.title.invoke(builder, task == null ? "AirDrop" : task.title());
-                roles.message.invoke(builder, task == null ? "Ripristino dello stato di ricezione. Se la richiesta è scaduta, ripeti l'invio." : task.summary());
+                roles.message.invoke(builder, task == null ? Text.get("restoring") : task.summary());
                 roles.cancelable.invoke(builder, false);
                 if (task == null) {
-                    roles.positive.invoke(builder, "Chiudi", (android.content.DialogInterface.OnClickListener) (d, w) -> activity.finish());
+                    roles.positive.invoke(builder, Text.get("close"), (android.content.DialogInterface.OnClickListener) (d, w) -> activity.finish());
                 } else if (SUBMITTED.containsKey(task.session)) {
-                    roles.title.invoke(builder, "AirDrop · Invio del comando");
-                    roles.positive.invoke(builder, "Chiudi", (android.content.DialogInterface.OnClickListener) (d, w) -> activity.finish());
+                    roles.title.invoke(builder, "AirDrop · " + Text.get("preparing"));
+                    roles.positive.invoke(builder, Text.get("close"), (android.content.DialogInterface.OnClickListener) (d, w) -> activity.finish());
                 } else if (task.pending()) {
-                    roles.positive.invoke(builder, "Accetta", (android.content.DialogInterface.OnClickListener) (d, w) -> {
+                    roles.positive.invoke(builder, Text.get("accept"), (android.content.DialogInterface.OnClickListener) (d, w) -> {
                         command("accept", task); phase = ""; MAIN.post(this::render);
                     });
-                    roles.negative.invoke(builder, "Rifiuta", (android.content.DialogInterface.OnClickListener) (d, w) -> {
+                    roles.negative.invoke(builder, Text.get("decline"), (android.content.DialogInterface.OnClickListener) (d, w) -> {
                         command("deny", task); phase = ""; MAIN.post(this::render);
                     });
                 } else if (!task.terminal()) {
-                    roles.positive.invoke(builder, "Ricevi in background", (android.content.DialogInterface.OnClickListener) (d, w) -> activity.finish());
-                    roles.negative.invoke(builder, "Annulla", (android.content.DialogInterface.OnClickListener) (d, w) -> {
+                    roles.positive.invoke(builder, Text.get("receive_background"), (android.content.DialogInterface.OnClickListener) (d, w) -> activity.finish());
+                    roles.negative.invoke(builder, Text.get("cancel"), (android.content.DialogInterface.OnClickListener) (d, w) -> {
                         command("cancel_incoming", task); phase = ""; MAIN.post(this::render);
                     });
                 } else {
-                    roles.positive.invoke(builder, "Fine", (android.content.DialogInterface.OnClickListener) (d, w) -> {
+                    roles.positive.invoke(builder, Text.get("done"), (android.content.DialogInterface.OnClickListener) (d, w) -> {
                         if (nativePresenter != null) nativePresenter.dismiss(task.session);
                         activity.finish();
                     });
                     if (task.json.optBoolean("retryable") && !task.json.optBoolean("published") && "failed".equals(task.phase())) {
-                        roles.negative.invoke(builder, "Riprova a salvare", (android.content.DialogInterface.OnClickListener) (d, w) -> {
+                        roles.negative.invoke(builder, Text.get("retry_save"), (android.content.DialogInterface.OnClickListener) (d, w) -> {
                             command("retry_publish", task); phase = ""; MAIN.post(this::render);
                         });
-                    } else if (task.json.optBoolean("published")) roles.negative.invoke(builder, "Apri file",
+                    } else if (task.json.optBoolean("published")) roles.negative.invoke(builder, Text.get("open_file"),
                             (android.content.DialogInterface.OnClickListener) (d, w) -> { openFiles(activity, task); phase = ""; MAIN.post(this::render); });
                 }
                 dialog = (Dialog) roles.create.invoke(builder); dialog.show();
@@ -511,25 +511,25 @@ public final class OShareReceiveBridge {
         int progress() { return json.has("progress") ? Math.max(-1, Math.min(100, json.optInt("progress", -1))) : -1; }
         String title() {
             switch (phase()) {
-                case "pending": return "AirDrop · Richiesta di invio file";
-                case "accepting": return "AirDrop · Accettazione in corso";
-                case "rejecting": return "AirDrop · Rifiuto in corso";
-                case "cancelling": return "AirDrop · Annullamento in corso";
-                case "verifying": return "AirDrop · Verifica in corso";
-                case "publishing": return "AirDrop · Salvataggio dei file";
-                case "complete": return json.optBoolean("published") ? "AirDrop · Ricezione completata" : "AirDrop · Salvataggio dei file";
-                case "failed": return "AirDrop · Ricezione non riuscita";
-                case "rejected": return "AirDrop · Rifiutato";
-                case "cancelled": return "AirDrop · Annullato";
-                case "expired": return "AirDrop · Richiesta scaduta";
-                default: return "AirDrop · Ricezione in corso" + (progress() < 0 ? "" : " " + progress() + "%");
+                case "pending": return "AirDrop · " + Text.get("request_title");
+                case "accepting": return "AirDrop · " + Text.get("accepting");
+                case "rejecting": return "AirDrop · " + Text.get("declining");
+                case "cancelling": return "AirDrop · " + Text.get("cancelling");
+                case "verifying": return "AirDrop · " + Text.get("verifying");
+                case "publishing": return "AirDrop · " + Text.get("saving");
+                case "complete": return json.optBoolean("published") ? "AirDrop · " + Text.get("received") : "AirDrop · " + Text.get("saving");
+                case "failed": return "AirDrop · " + Text.get("receive_failed");
+                case "rejected": return "AirDrop · " + Text.get("declined");
+                case "cancelled": return "AirDrop · " + Text.get("cancelled");
+                case "expired": return "AirDrop · " + Text.get("request_expired");
+                default: return "AirDrop · " + Text.get("receiving") + (progress() < 0 ? "" : " " + progress() + "%");
             }
         }
         String summary() {
-            StringBuilder text = new StringBuilder(json.optString("name", "Dispositivo Apple"));
+            StringBuilder text = new StringBuilder(json.optString("name", Text.get("apple_device")));
             JSONArray files = json.optJSONArray("files");
             if (files != null && files.length() > 0) {
-                text.append("\n").append(files.length()).append(" file");
+                text.append("\n").append(Text.get("files", files.length()));
                 long size = 0;
                 boolean known = true;
                 boolean estimated = false;
@@ -544,20 +544,20 @@ public final class OShareReceiveBridge {
                     }
                     if (bytes < 0 || Long.MAX_VALUE - size < bytes) known = false;
                     else size += bytes;
-                    if (i < 3) text.append("\n").append(file.optString("name", "File"));
+                    if (i < 3) text.append("\n").append(file.optString("name", Text.get("file")));
                 }
                 if (files.length() > 3) text.append("\n…");
                 if (known) {
-                    text.append(estimated ? "\nTotale stimato: " : "\nTotale: ")
-                            .append(android.text.format.Formatter.formatShortFileSize(app, size));
+                    text.append("\n").append(Text.get(estimated ? "total_estimated" : "total",
+                            android.text.format.Formatter.formatShortFileSize(app, size)));
                     // Staging and MediaStore copies coexist until the whole batch commits.
                     long available = json.optLong("availableBytes", -1);
                     if (pending() && available > 0 && size > available / 2) {
-                        text.append("\nSpazio libero: ").append(android.text.format.Formatter.formatShortFileSize(app, available))
-                                .append(". Copia temporanea e salvataggio possono richiedere il doppio dello spazio: libera prima memoria.");
+                        text.append("\n").append(Text.get("free_space",
+                                android.text.format.Formatter.formatShortFileSize(app, available)));
                     }
                 }
-            } else text.append("\nInformazioni sui file non disponibili");
+            } else text.append("\n" + Text.get("no_file_info"));
             String message = json.optString("message");
             if (!message.isEmpty()) text.append("\n").append(message);
             java.util.LinkedHashSet<String> directories = new java.util.LinkedHashSet<>();
@@ -565,7 +565,7 @@ public final class OShareReceiveBridge {
                 JSONObject file = files.optJSONObject(i);
                 if (file != null && !file.optString("directory").isEmpty()) directories.add(file.optString("directory"));
             }
-            for (String directory : directories) text.append("\nSalvato in: ").append(directory);
+            for (String directory : directories) text.append("\n").append(Text.get("saved_in", directory));
             return text.toString();
         }
     }

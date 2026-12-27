@@ -18,6 +18,20 @@ enum ShareMode {
 
     boolean usesOShare() { return this != QUICKSHARE; }
 
+    /** Mosey 90343 renamed the controller methods; decisions use the 60715 names. */
+    static String canonical(String method, boolean v90343) {
+        if (!v90343) return method;
+        return switch (method) {
+            case "p" -> "g"; // startDiscovery
+            case "j" -> "k"; // updateDiscovery
+            case "h" -> "i"; // stopDiscovery
+            case "i" -> "j"; // updateAdvertising
+            case "g" -> "h"; // stopAdvertising
+            case "l" -> "m"; // setDownloadDirectory
+            default -> method;
+        };
+    }
+
     static boolean startsWork(String method) {
         return switch (method) {
             case "g", "k", "f", "j", "d" -> true;

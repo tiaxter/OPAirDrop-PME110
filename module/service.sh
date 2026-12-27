@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 MODDIR=${0%/*}
 . "$MODDIR/bin/common.sh"
+trim_log "$STATE/boot.log"
 exec >> "$STATE/boot.log" 2>&1
 enabled || { echo 'Module disabled or pending removal'; exit 1; }
 compatible || {

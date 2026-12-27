@@ -31,10 +31,14 @@ if [ "$EXPECTED_MOSEY" = 60715 ] && [ -f "$BUNDLED_MOSEY_DIR/base.apk" ] && [ -f
     if [ "$cur_mosey" != "$BUNDLED_TARGET" ]; then
         if [ -n "$cur_mosey" ] && ! mosey_version_supported "$cur_mosey"; then
             ui_print "- 检测到未支持的 Mosey ${cur_mosey}，尝试回退 Play 商店更新..."
-            /system/bin/pm uninstall-system-updates com.google.android.mosey >> "$STATE/mosey-install.log" 2>&1 || true
+            rollback=$(/system/bin/pm uninstall-system-updates com.google.android.mosey 2>&1) || true
+            printf '%s\n' "$rollback" >> "$STATE/mosey-install.log"
         fi
         ui_print "- 正在安装内置 Mosey ${BUNDLED_TARGET}..."
-        if /system/bin/pm install-multiple -r -d --user 0 "$BUNDLED_MOSEY_DIR"/*.apk >> "$STATE/mosey-install.log" 2>&1; then
+        install_output=$(install_mosey_apks "$BUNDLED_MOSEY_DIR" 2>&1)
+        install_status=$?
+        printf '%s\n' "$install_output" >> "$STATE/mosey-install.log"
+        if [ "$install_status" = 0 ]; then
             ui_print "- 已安装内置 Mosey ${BUNDLED_TARGET}"
         else
             ui_print "- 警告：Mosey 安装命令失败，将依赖系统特权层挂载生效"

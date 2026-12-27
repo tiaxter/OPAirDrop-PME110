@@ -47,6 +47,27 @@ grant_mosey_permissions() {
     done
     [ -n "$grant_list" ] && [ -z "$grant_failed" ]
 }
+# Install split APKs through a session: "pm install-multiple" exists only in adb.
+# Output is returned to the caller; pm cannot write to private module logs.
+install_mosey_apks() {
+    session=$(run_framework /system/bin/pm install-create -r -d --user 0) || { printf '%s\n' "$session"; return 1; }
+    session=$(printf '%s\n' "$session" | sed -n 's/.*\[\([0-9][0-9]*\)\].*/\1/p')
+    [ -n "$session" ] || { echo 'No install session created'; return 1; }
+    for apk in "$1"/*.apk; do
+        # system_server cannot read our private files; a pipe crosses Binder safely.
+        cat "$apk" | run_framework /system/bin/pm install-write -S "$(wc -c < "$apk" | tr -d ' ')" "$session" "${apk##*/}" - || {
+            run_framework /system/bin/pm install-abandon "$session"
+            return 1
+        }
+    done
+    run_framework /system/bin/pm install-commit "$session"
+}
+# Writers append, so truncating in place is safe while the guard or daemon runs.
+trim_log() {
+    [ -f "$1" ] && [ "$(wc -c < "$1" | tr -d ' ')" -gt "${2:-262144}" ] || return 0
+    tail -c 65536 "$1" > "$1.trim" && cat "$1.trim" > "$1"
+    rm -f "$1.trim"
+}
 # KernelSU "umount modules" hides the Mosey APKs mounted by this module from
 # Mosey itself, which then crashes at startup. Exempt only Mosey; the global
 # setting and every other app keep the user's choice. The profile is tied to

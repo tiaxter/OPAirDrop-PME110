@@ -288,6 +288,45 @@ dumpsys() { echo 'Hidden system packages: versionCode=27391 minSdk=36'; }
         self.assertEqual(failed.returncode, 7)
         self.assertEqual(log.read_text(), 'out\nerr\n')
 
+    def shell(self, script, *args, **env):
+        return subprocess.run(['sh', '-c', '. "$1"; shift; '+script, 'probe', str(self.mod/'bin/common.sh'), *map(str, args)],
+                              env=self.environment | env, capture_output=True, text=True)
+
+    def test_split_apks_install_through_a_session(self):
+        apks = self.root/'apks'
+        apks.mkdir()
+        (apks/'base.apk').write_text('base')
+        (apks/'split_config.en.apk').write_text('en')
+        calls = self.root/'calls'
+        # The device pm has no install-multiple and reports the session id in brackets.
+        pm = '''pm() { echo "$*" >> "$CALLS"; case "$1" in
+            install-create) echo "Success: created install session [4711]" ;;
+            install-write) [ "$(cat | wc -c | tr -d ' ')" = "$3" ] && [ "$5" != "$FAIL" ] ;;
+            install-commit|install-abandon) echo Success ;;
+            *) echo "Unknown command"; return 255 ;; esac; }
+            install_mosey_apks "$1"'''
+        good = self.shell(pm, apks, CALLS=str(calls), FAIL='')
+        self.assertEqual(good.returncode, 0, good.stdout+good.stderr)
+        self.assertEqual(calls.read_text().splitlines(), ['install-create -r -d --user 0',
+            'install-write -S 4 4711 base.apk -', 'install-write -S 2 4711 split_config.en.apk -', 'install-commit 4711'])
+        calls.unlink()
+        bad = self.shell(pm, apks, CALLS=str(calls), FAIL='base.apk')
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertEqual(calls.read_text().splitlines()[-1], 'install-abandon 4711')
+
+    def test_logs_are_trimmed_in_place(self):
+        log = self.root/'guard.log'
+        log.write_text('old\n'*30000+'newest\n')
+        with log.open('a') as writer:
+            result = self.shell('trim_log "$1" 100000', log)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            writer.write('appended\n')
+        self.assertLess(log.stat().st_size, 66000)
+        self.assertTrue(log.read_text().endswith('newest\nappended\n'))
+        before = log.read_text()
+        self.shell('trim_log "$1" 100000', log)
+        self.assertEqual(log.read_text(), before)
+
     def test_retired_cache_waits_for_mount_release(self):
         state = self.root/'data/adb/opairshare_pme110'
         cache = state/'retired-mounts'

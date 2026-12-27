@@ -19,7 +19,7 @@ mkdir "$work/classes"
 src="$root/app/src/main/java/com/tlsu/oshareairdrop"
 javac -cp "$sdk/platforms/android-37.0/android.jar" -d "$work/classes" \
     "$root"/tests/android/com/tlsu/oshareairdrop/*.java \
-    "$src/ProviderApi.java" "$src/OutgoingTransfers.java" "$src/CallbackFactory.java" \
+    "$src/Text.java" "$src/Translations.java" "$src/ProviderApi.java" "$src/OutgoingTransfers.java" "$src/CallbackFactory.java" \
     "$src/ProviderHolder.java" "$src/HostContext.java" "$src/IncomingTransfers.java" \
     "$src/AirDropName.java" "$src/ReceiveDirectory.java" "$src/IncomingReceiver.java" "$src/ReceiveFiles.java" "$src/BridgeMessenger.java" \
     "$src/DiscoverySession.java" "$src/ShareMode.java" "$src/ShareModeRuntime.java" "$src/StartupTrace.java" \

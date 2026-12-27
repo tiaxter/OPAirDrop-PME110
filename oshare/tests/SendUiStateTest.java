@@ -19,14 +19,14 @@ public final class SendUiStateTest {
         check(task.label().equals("In attesa di conferma") && task.capsule().equals("In attesa di conferma"),
                 "sender must wait for remote completion");
         task.cancelling = true;
-        check(task.capsule().equals("Annullamento"), "cancel state");
+        check(task.capsule().equals("Annullamento in corso"), "cancel state");
         task.update(task.session, 1006, 99, false);
         check(task.terminal && task.progress == 100 && !task.awaitingConfirmation
                 && task.label().equals("Invio completato"), "success normalization");
         check(!task.update(task.session, 1005, 20, false), "terminal task revived");
         check(!task.submitted(), "late submission revived result");
         int[] statuses = {1008,1009,1018,1010,1013,1007};
-        String[] labels = {"Rifiutato dal destinatario","Annullato","Annullato","Tempo di invio scaduto","Spazio insufficiente sul destinatario","Invio non riuscito"};
+        String[] labels = {"Rifiutato dal destinatario","Annullato","Annullato","Tempo di invio scaduto","Spazio insufficiente sul dispositivo del destinatario","Invio non riuscito"};
         for (int i = 0; i < statuses.length; i++) {
             SendUiState result = new SendUiState("result");
             result.update("result", statuses[i], Double.NaN, false);

@@ -91,7 +91,8 @@ final class ReceiveController {
             // Keep incoming text files byte-for-byte as files. Stock Mosey converts
             // text/* files to TextAttachment and deletes the original after COMPLETE.
             // Attachment IDs limit this change to the task owned by this receiver.
-            if (!modern && !v90343) handles.add(module.hook(loader.loadClass("sb").getDeclaredMethod("q", loader.loadClass("buq"))).intercept(chain -> {
+            if (!modern) handles.add(module.hook(loader.loadClass(v90343 ? "th" : "sb")
+                    .getDeclaredMethod(v90343 ? "g" : "q", loader.loadClass(v90343 ? "buu" : "buq"))).intercept(chain -> {
                 if (owned) {
                     Object wrapper = chain.getArg(0);
                     java.lang.reflect.Field attachment = wrapper.getClass().getDeclaredField("b");

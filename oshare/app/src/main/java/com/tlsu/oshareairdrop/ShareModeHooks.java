@@ -37,8 +37,9 @@ final class ShareModeHooks {
         ArrayList<HookHandle> hooks = new ArrayList<>();
         try {
             for (Method method : methods) {
+                String operation = ShareMode.canonical(method.getName(), v90343);
                 hooks.add(module.hook(method).intercept(chain -> {
-                    Integer result = ShareModeRuntime.result(method.getName());
+                    Integer result = ShareModeRuntime.result(operation);
                     if (result == null) return chain.proceed();
                     return method.getReturnType() == void.class ? null : result;
                 }));

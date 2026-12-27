@@ -5,7 +5,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Each send owns a distinct lease, even when the peer id is reused. */
 public final class OutgoingTransfers<T> {
     public static final class BusyException extends IllegalStateException {
-        public BusyException() { super("Un trasferimento è in attesa o in corso, annullalo prima di inviare di nuovo"); }
+        public BusyException() { super(Text.get("transfer_busy")); }
     }
 
     public static final class Lease<T> {

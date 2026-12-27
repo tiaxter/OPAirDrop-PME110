@@ -134,6 +134,15 @@ MTK Wonder 在 Ch 6 上的物理速率并不低（HT20 2SS MCS11，约 78 Mbps�
 > toccare l'opzione globale né le altre app. Serve un `ksud` con `profile get/set`; altrimenti va impostata a mano
 > nel manager, disattivando «Umount modules» per Mosey.
 
+### 语言与 Wi-Fi 国家码
+
+- 桥接在 OShare / Mosey 中显示的文字跟随系统语言，覆盖 ColorOS 提供的 26 种翻译，其余回退到英语（维吾尔语、藏语用简体中文，佛得角克里奥尔语用葡萄牙语）。
+  译文在 `Translations.java` 中，未经母语者校对，欢迎修正。WebUI 与安装脚本目前仍为中文。
+- AWDL 的国家码取自移动网络，其次 SIM 卡，再次 Wi-Fi 驱动；都没有时使用 `CN`。守护进程拒绝该国家码时会自动用 `CN` 重试。
+
+> 🇮🇹 **Nota:** i testi del ponte seguono la lingua di sistema; il paese Wi-Fi viene da rete mobile, SIM o driver Wi-Fi, con `CN` come ripiego.
+> WebUI e messaggi di installazione restano per ora in cinese.
+
 ### 使用注意
 
 - 请保持手机 **蓝牙开启**。Wi-Fi 可开可关。

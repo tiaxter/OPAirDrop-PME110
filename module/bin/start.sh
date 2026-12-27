@@ -62,6 +62,10 @@ sh "$MODDIR/bin/install-oshare.sh" "$MODDIR" boot || {
     rc=$?
     echo "$(date '+%F %T') install-oshare.sh returned $rc; continuing startup"
 }
+# Right after boot the package manager may not list the module-mounted Mosey yet.
+n=0
+while [ -z "$(active_mosey_version)" ] && [ "$n" -lt 30 ]; do n=$((n + 1)); sleep 2; done
+[ "$n" -lt 30 ] || echo "$(date '+%F %T') Mosey is not registered; the guard keeps retrying"
 grant_mosey_permissions || echo "$(date '+%F %T') Mosey permissions not granted:${grant_failed:- unknown}; continuing startup"
 keep_mosey_mounts || echo "$(date '+%F %T') KernelSU umount exemption for Mosey not set; continuing startup"
 setprop debug.opairshare.autodiscovery 1
@@ -74,10 +78,12 @@ setprop debug.opairshare.wifi5g_mode "$wifi5g_mode"
 if [ "$COLD_START" = boot ]; then
     # A fresh process makes Mosey build its controller against the now-ready
     # system services and the daemon created by this boot.
-    run_framework /system/bin/am force-stop "$APP" || exit 1
+    run_framework /system/bin/am force-stop "$APP" || true
     sleep 1
 fi
-run_framework /system/bin/cmd deviceidle tempwhitelist -u 0 -d 20000 "$APP" || exit 1
-run_framework /system/bin/pm enable "$APP/.ExternalSharingService" || exit 1
-run_framework /system/bin/am startservice --user 0 -n "$APP/.ExternalSharingService" || exit 1
+# A failure here must not skip the guard: it is the only component that retries.
+{ run_framework /system/bin/cmd deviceidle tempwhitelist -u 0 -d 20000 "$APP" &&
+    run_framework /system/bin/pm enable "$APP/.ExternalSharingService" &&
+    run_framework /system/bin/am startservice --user 0 -n "$APP/.ExternalSharingService"
+} || echo "$(date '+%F %T') Mosey service not started; the guard keeps retrying"
 sh "$MODDIR/bin/discovery-guard.sh" start

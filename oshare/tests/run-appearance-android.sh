@@ -9,7 +9,7 @@ mkdir "$work/classes"
 src="$root/app/src/main/java/com/tlsu/oshareairdrop"
 javac -cp "$sdk/platforms/android-37.0/android.jar" -d "$work/classes" \
     "$root/tests/appearance/AppearanceStateTest.java" "$src/OShareAppearance.java" \
-    "$src/AirDropPresentation.java" "$src/OutgoingTransfers.java"
+    "$src/Text.java" "$src/Translations.java" "$src/AirDropPresentation.java" "$src/OutgoingTransfers.java"
 jar cf "$work/classes.jar" -C "$work/classes" .
 "$sdk/build-tools/36.0.0/d8" --lib "$sdk/platforms/android-37.0/android.jar" --output "$work/test.jar" "$work/classes.jar"
 adb push "$work/test.jar" "$remote"

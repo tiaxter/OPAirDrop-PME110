@@ -3,14 +3,18 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-javac -d "$work" "$root/app/src/main/java/com/tlsu/oshareairdrop/DiscoveryChannels.java" "$root/tests/DiscoveryChannelsTest.java" "$root/app/src/main/java/com/tlsu/oshareairdrop/CallbackFactory.java" "$root/tests/CallbackFactoryTest.java" "$root/app/src/main/java/com/tlsu/oshareairdrop/OutgoingTransfers.java" "$root/tests/OutgoingTransfersTest.java" "$root/app/src/main/java/com/tlsu/oshareairdrop/IncomingTransfers.java" "$root/tests/IncomingTransfersTest.java" "$root/app/src/main/java/com/tlsu/oshareairdrop/AirDropPresentation.java" "$root/tests/AirDropPresentationTest.java"
+src="$root/app/src/main/java/com/tlsu/oshareairdrop"
+javac -d "$work" "$src/Text.java" "$src/Translations.java"
+javac -cp "$work" -d "$work" "$src/WifiCountry.java" "$root/tests/TextTest.java"
+java -cp "$work" com.tlsu.oshareairdrop.TextTest
+javac -cp "$work" -d "$work" "$root/app/src/main/java/com/tlsu/oshareairdrop/DiscoveryChannels.java" "$root/tests/DiscoveryChannelsTest.java" "$root/app/src/main/java/com/tlsu/oshareairdrop/CallbackFactory.java" "$root/tests/CallbackFactoryTest.java" "$root/app/src/main/java/com/tlsu/oshareairdrop/OutgoingTransfers.java" "$root/tests/OutgoingTransfersTest.java" "$root/app/src/main/java/com/tlsu/oshareairdrop/IncomingTransfers.java" "$root/tests/IncomingTransfersTest.java" "$root/app/src/main/java/com/tlsu/oshareairdrop/AirDropPresentation.java" "$root/tests/AirDropPresentationTest.java"
 java -cp "$work" CallbackFactoryTest
 java -cp "$work" OutgoingTransfersTest
-java -cp "$work" IncomingTransfersTest
+java -Duser.language=it -Duser.country=IT -cp "$work" IncomingTransfersTest
 javac -d "$work" "$root/app/src/main/java/com/tlsu/oshareairdrop/AirDropName.java" "$root/tests/AirDropNameTest.java"
 java -cp "$work" AirDropNameTest
 
-java -cp "$work" AirDropPresentationTest
+java -Duser.language=it -Duser.country=IT -cp "$work" AirDropPresentationTest
 
 java -cp "$work" DiscoveryChannelsTest
 
@@ -28,6 +32,7 @@ java -cp "$work/mode-runtime" com.tlsu.oshareairdrop.ShareModeRuntimeTest
 
 javac -cp "$work/mode-runtime" -d "$work/mode-hooks" \
     "$root"/tests/mode-hooks/io/github/libxposed/api/*.java \
+    "$root"/tests/mode-hooks/android/os/*.java \
     "$root"/tests/mode-hooks/com/tlsu/oshareairdrop/*.java \
     "$root/app/src/main/java/com/tlsu/oshareairdrop/Mosey90343.java" \
     "$root/app/src/main/java/com/tlsu/oshareairdrop/ShareModeHooks.java"
@@ -44,7 +49,7 @@ java -cp "$work" com.tlsu.oshareairdrop.ReceiveDirectoryTest
 java -cp "$work" com.tlsu.oshareairdrop.ReceiveUiPolicyTest
 
 javac -cp "$work" -d "$work" "$root/app/src/main/java/com/tlsu/oshareairdrop/SendUiState.java" "$root/tests/SendUiStateTest.java"
-java -cp "$work" com.tlsu.oshareairdrop.SendUiStateTest
+java -Duser.language=it -Duser.country=IT -cp "$work" com.tlsu.oshareairdrop.SendUiStateTest
 
 javac -cp "$work" -d "$work" "$root/app/src/main/java/com/tlsu/oshareairdrop/ChooserTargets.java" \
     "$root/app/src/main/java/com/tlsu/oshareairdrop/ChooserSessions.java" \
