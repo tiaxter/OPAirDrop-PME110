@@ -14,7 +14,7 @@ from check_runtime import verify_runtime_apk
 
 ROOT = Path(__file__).resolve().parents[2]
 PROPS = dict(line.split('=', 1) for line in (ROOT/'module/module.prop').read_text().splitlines() if '=' in line)
-# Release links belong to this fork; module.prop gets updateJson once it publishes releases.
+# Release links belong to this fork; module.prop points its updateJson at the same place.
 REPOSITORY = 'tiaxter/OPAirDrop-PME110'
 VERSION, CODE = PROPS['version'], int(PROPS['versionCode'])
 DEPS = {

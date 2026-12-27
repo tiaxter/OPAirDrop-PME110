@@ -51,7 +51,10 @@ KernelSU 中统一显示 **OPAirDrop PME110**，模块 ID 为 `opairshare_pme110
 ## 安装与升级
 
 1. 确认已安装并启用 **Zygisk、LSPosed 与系统挂载元模块**（如 Hybrid Mount）。
-2. 在 KernelSU 安装最新完整发布包 `OPAirDrop-PME110-v1.1.19.zip`（内置已验证的 Mosey `90343` 全套分包与 MTK 原厂运行时，Git 源码不含厂商二进制）。
+   > **本分支（tiaxter）的发布包不含 Google / MTK 厂商文件**：需要设备上已有可用的 Mosey 与 MTK 运行时
+   > （例如先安装过上游完整包）。更新时会沿用当前模块的 Mosey 系统层。桥接 APK 使用不同签名，
+   > 从上游版本切换前须先卸载 `com.tlsu.oshareairdrop`。
+2. 首次准备设备时，在 KernelSU 安装上游最新完整发布包 `OPAirDrop-PME110-v1.1.19.zip`（内置已验证的 Mosey `90343` 全套分包与 MTK 原厂运行时，Git 源码不含厂商二进制）。
 3. 安装器会自动校验设备和内核、将 Mosey 锁定为 `90343`（若此前被 Play 商店自动升级到未支持版本，会先回退再安装），并准备权限白名单与 GMS 配置，自动授予 Mosey 所需的运行时权限（每次启动时重新确认）。
 4. 三个旧模块与桥接 APK 会备份到 `/data/adb/opairshare_pme110/backups/`，路径记录在 `latest-backup`。
 5. 完成后旧模块标记为停用并待移除，在下一次软重启/启动由 KernelSU 完成替换。

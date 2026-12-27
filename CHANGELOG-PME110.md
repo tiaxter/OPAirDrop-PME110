@@ -1,3 +1,31 @@
+# 1.2.0
+
+First release of the tiaxter fork. Tested on a PME110 with kernel ab16372235 and Mosey 90343.
+
+**Before installing**
+
+- The package contains no Google or MediaTek files. The phone must already have a working Mosey and
+  MediaTek runtime, for example from the upstream full package.
+- The bridge app is signed with a different key. When coming from an upstream version, uninstall
+  `com.tlsu.oshareairdrop` first, then check its LSPosed scope (OShare and Mosey).
+
+**New**
+
+- Support for kernel ab16372235.
+- The bridge and the WebUI follow the system language (26 languages, not reviewed by native speakers).
+- The 5 GHz AirDrop channel follows the country (44 or 149).
+- Large files are sent on 5 GHz without leaving a 2.4 GHz or idle Wi-Fi connection. Can be turned off.
+- AirDrop pauses while the screen is off, so the phone can sleep. Can be turned off.
+
+**Fixed**
+
+- Mosey lost its permissions or its system mount after a restart.
+- Discovery with Mosey 90343, and several start-up, receive and Wi-Fi mode problems.
+- Android no longer loses Wi-Fi auto-join in coexist mode.
+- Updating with a package without vendor files dropped the Mosey system layer of the running module.
+
+**Not tested**: a full reboot, a clean install, and transfers longer than two minutes with the screen off.
+
 # 1.1.4 — 撤回不完整的会话复用
 
 - 撤回 1.1.3 对原厂启动协程的提前返回和 Wi-Fi 准入绕过，保留原厂配置、网络注册及启动后续流程。
