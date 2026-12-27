@@ -3,4 +3,6 @@ package com.tlsu.oshareairdrop;
 final class ReceiveController {
     static boolean admitting() { return false; }
     static boolean acceptingExisting() { return false; }
+    static void suspendForChannelSwitch() {}
+    static void resumeAfterChannelSwitch() {}
 }

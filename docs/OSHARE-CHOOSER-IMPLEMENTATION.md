@@ -21,8 +21,6 @@
 ```sh
 (cd oshare && ./gradlew :app:assembleRelease :app:assembleDebug --offline --no-daemon)
 sh oshare/tests/run.sh
-python3 -m unittest discover -s tests -p 'test_chooser_foreground.py'
-python3 -m unittest discover -s tests -p 'test_receive_lifecycle.py'
 sh oshare/tests/run-android.sh --compile-only
 sh oshare/tests/run-dexkit-android.sh /absolute/path/to/OShare.apk baseline --compile-only
 ```

@@ -17,6 +17,16 @@ jobs:
           for f in module/*.sh module/bin/*.sh; do sh -n "$f"; done
           python3 tests/pme110/test_migration.py
           python3 tests/pme110/test_runtime_apk.py
+          python3 tests/test_oshare_installer.py
+          python3 tests/test_release.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check bridge logic and LSPosed setup
+        run: |
+          sh oshare/tests/run.sh
+          python3 tests/test_lsposed.py
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -28,3 +38,6 @@ jobs:
           npm ci
           npm run check
           npm run build
+          node ../tests/test-api.mjs
+          node ../tests/test-webui-refresh.mjs
+          node ../tests/test-webui-text.mjs

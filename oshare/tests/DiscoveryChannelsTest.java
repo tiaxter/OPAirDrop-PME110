@@ -44,6 +44,8 @@ public final class DiscoveryChannelsTest {
         check(!cfg6.containsKey(9));  // Mhz20 omitted (default 0)
         check(cfg6.get(14) == 8);     // min_slots_per_channel = 8 for Ch 6
         check(cfg6.get(16) == 12);    // min_px_slots_in_master_sync_state
+        // The MTK engine only knows fields 1-16; anything above is silently ignored.
+        for (int field : cfg6.keySet()) check(field <= 16);
 
         Map<Integer, Integer> cfg149 = parseVarints(DiscoveryChannels.buildStartMoseyConfig(149, 2437));
         check(cfg149.get(1) == 1);

@@ -50,16 +50,4 @@ su -c 'sh /data/adb/modules/opairshare/bin/mount-check.sh /data/adb/modules/opai
 
 页面使用兼容 `ksu.exec(command, options, callback)` 的 Root WebUI 桥。KernelSU、支持该接口的 APatch 或独立宿主可承载页面；Magisk 管理器本身不提供 WebUI。未发现桥接接口时，页面会提示使用兼容宿主。
 
-## 主机验证
-
-```sh
-python3 tests/test_root_runtime.py
-python3 tests/test_compatibility.py
-python3 tests/test_gms_unlock.py
-python3 tests/test_verify.py
-node tests/test-api.mjs
-```
-
-使用隔离文件树和命令替身验证工具选择、退出码传递、全局命名空间重入、Root 域规则生成、完整安装后的包校验、无元模块环境与分区搬移布局，以及挂载失败时阻止后续驱动操作。这些测试不加载设备驱动，也不代表其他管理器已完成实机验收。
-
 接口参考：[Magisk 开发指南](https://topjohnwu.github.io/Magisk/guides.html)、[APatch 模块指南](https://apatch.dev/apm-guide.html)、[KernelSU 元模块说明](https://kernelsu.org/guide/metamodule.html)、[Mountify](https://github.com/backslashxx/mountify)。

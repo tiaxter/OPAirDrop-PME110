@@ -16,17 +16,16 @@ cleanup() {
 }
 trap 'cleanup "${1:-}"' EXIT
 mkdir "$work/classes"
-src="$root/app/src/main/java/com/tlsu/oshareairdrop"
-javac -cp "$sdk/platforms/android-37.0/android.jar" -d "$work/classes" \
-    "$root"/tests/android/com/tlsu/oshareairdrop/*.java \
-    "$src/Text.java" "$src/Translations.java" "$src/ProviderApi.java" "$src/OutgoingTransfers.java" "$src/CallbackFactory.java" \
-    "$src/ProviderHolder.java" "$src/HostContext.java" "$src/IncomingTransfers.java" \
-    "$src/AirDropName.java" "$src/ReceiveDirectory.java" "$src/IncomingReceiver.java" "$src/ReceiveFiles.java" "$src/BridgeMessenger.java" \
-    "$src/DiscoverySession.java" "$src/ShareMode.java" "$src/ShareModeRuntime.java" "$src/StartupTrace.java" \
-    "$src/PendingShares.java" "$src/OutgoingPreparations.java" \
-    "$src/TransferHistory.java" "$root/tests/TransferHistoryTest.java"
+src="$root/app/src/main/java"
+api=$root/../local-inputs/api.aar
+[ -f "$api" ] || { echo "missing $api: run tools/pme110/build.py bridge first" >&2; exit 1; }
+unzip -p "$api" classes.jar > "$work/api.jar"
+# The stubs next to the tests win over the real Entry and ReceiveController;
+# every other production class is found through the source path.
+javac -nowarn -cp "$sdk/platforms/android-36/android.jar:$work/api.jar" -sourcepath "$src" -d "$work/classes" \
+    "$root"/tests/android/com/tlsu/oshareairdrop/*.java "$root/tests/TransferHistoryTest.java"
 jar cf "$work/classes.jar" -C "$work/classes" .
-"$sdk/build-tools/36.0.0/d8" --lib "$sdk/platforms/android-37.0/android.jar" \
+"$sdk/build-tools/37.0.0/d8" --min-api 35 --lib "$sdk/platforms/android-36/android.jar" --classpath "$work/api.jar" \
     --output "$work/test.jar" "$work/classes.jar"
 if [ "${1:-}" = --compile-only ]; then
     echo "Android callback, session, access and handshake harness compiled successfully (not executed)"

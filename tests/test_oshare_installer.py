@@ -20,7 +20,7 @@ class InstallerTests(unittest.TestCase):
         self.base = self.root / 'module'
         (self.base / 'companion').mkdir(parents=True)
         (self.base / 'companion/OShareAirDrop.apk').write_bytes(b'fake-apk')
-        self.state = self.adb / 'opairshare'
+        self.state = self.adb / 'opairshare_pme110'
         self.script = self.root / 'install.sh'
         text = (ROOT / 'module/bin/install-oshare.sh').read_text()
         self.script.write_text(text.replace('/data/adb', str(self.adb)).replace('/system/bin', str(self.system)))

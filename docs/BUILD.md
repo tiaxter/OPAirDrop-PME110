@@ -296,7 +296,7 @@ python3 tools/kernel/module_exports.py --dump /path/to/module.ko
 
 安装和启动通过 `bin/compatibility.sh` 共用设备准入检测，要求 Oplus 品牌、`sun` 平台。不检查内核版本、SDK、SoC 属性、原厂模块文件或其构建身份，也不按原厂模块大小设置白名单。修改版驱动的实际 ABI 兼容性由内核加载过程判断；模块自身 payload 的构建身份仍用于运行状态与所有权检查。
 
-主机回归入口为 `python3 tests/test_compatibility.py`。现有发行 ZIP 的 `PJZ110` 文件名后缀保留以兼容发布工具，不参与设备准入判断。通过检测不代替目标设备上的驱动加载、固件与实际收发验证。
+现有发行 ZIP 的 `PJZ110` 文件名后缀保留以兼容发布工具，不参与设备准入判断。通过检测不代替目标设备上的驱动加载、固件与实际收发验证。
 
 ## 8. 模块装配
 
@@ -318,7 +318,7 @@ python3 tools/package.py
 
 v1.0.1 集成 Unlock CN GMS v3.8。`bin/setup-gms.sh` 在安装时读取 `bin/gms-paths.txt` 的 11 个候选路径，通过 `bin/gms-filter.awk` 仅移除两项目标 feature，生成 `gms-unlock/overlays/`、挂载清单和动态 SHA256 清单。`post-fs-data.sh` 在 Android 读取权限 XML 前调用 `bin/gms-unlock.sh`，检查目标路径后通过 `bin/root-runtime.sh` 选择管理器 BusyBox 或可用系统工具进行只读 bind mount，失败信息写入 `/data/adb/opairshare/gms-unlock.log`。生成的配置来自安装设备，不预置到发行 ZIP 中；输入包来源记录随包保存在 `third-party/unlock-cn-gms/`。
 
-运行 `python3 tests/test_gms_unlock.py` 检查 XML 保留、11 个位置、无匹配配置、重复安装、独立模块接管所需的已清理配置、目标路径、挂载失败及只读失败回滚路径。测试通过隔离的文件系统与 mount 替身执行。v1.0.4 起服务启动不再遍历文件清单或校验组件哈希；APK 原版/回调挂载切换仍按对应版本识别文件，避免混用认证状态。
+v1.0.4 起服务启动不再遍历文件清单或校验组件哈希；APK 原版/回调挂载切换仍按对应版本识别文件，避免混用认证状态。
 
 ### 8.2 发布与在线更新
 
@@ -402,10 +402,13 @@ cd "$OPAIRSHARE_REPO"
 
 ```sh
 python3 tools/check.py
-python3 tests/test_settings.py
-python3 tests/test_history.py
+python3 tests/pme110/test_migration.py
+python3 tests/pme110/test_runtime_apk.py
+python3 tests/test_lsposed.py
+python3 tests/test_oshare_installer.py
 node tests/test-api.mjs
 node tests/test-webui-refresh.mjs
+node tests/test-webui-text.mjs
 sh oshare/tests/run.sh
 ```
 

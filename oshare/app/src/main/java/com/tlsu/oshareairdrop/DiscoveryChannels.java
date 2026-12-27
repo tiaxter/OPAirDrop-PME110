@@ -62,7 +62,8 @@ public final class DiscoveryChannels {
      * Build a complete MTK-safe StartMoseyConfig protobuf (Mosey 60715 / FFI v5).
      * Keeps daemon_amsdu=false (field 3) and maxAmsduSizeMode=ReceiverCapability (field 7)
      * so frames never exceed MTK wondertap0's fixed 1500-byte MTU, while enabling DBS,
-     * rate adaptation, channel bandwidth, slot floors and stock queue sizing.
+     * rate adaptation, channel bandwidth and slot floors. The MTK engine defines fields 1-16
+     * only and ignores the rest, so newer Mosey options (queue sizing, PerfMode) are not sent.
      */
     public static byte[] buildStartMoseyConfig(int channel, int staMhz) {
         ByteArrayOutputStream out = new ByteArrayOutputStream(64);
@@ -84,13 +85,6 @@ public final class DiscoveryChannels {
         writeVarintField(out, 13, 2);  // poll_tsf_interval_sec
         writeVarintField(out, 14, channel == CHANNEL_24_GHZ ? 8 : 4); // min_slots_per_channel
         writeVarintField(out, 16, 12); // min_px_slots_in_master_sync_state
-        writeVarintField(out, 18, 8192);
-        writeVarintField(out, 19, 8192);
-        writeVarintField(out, 20, 16);
-        writeVarintField(out, 21, 32);
-        writeVarintField(out, 22, 32);
-        writeVarintField(out, 23, 64);
-        writeVarintField(out, 24, 16777216);
         return out.toByteArray();
     }
 

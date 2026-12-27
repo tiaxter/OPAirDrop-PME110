@@ -3,6 +3,7 @@
 from pathlib import Path
 import sqlite3
 import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,8 +24,40 @@ CREATE TABLE scope(mid INTEGER NOT NULL,app_pkg_name TEXT NOT NULL,user_id INTEG
 '''
 
 
+def setUpModule():
+    """Compile the helper against minimal Android stubs; only its SQL generator runs here."""
+    global CLASSES
+    temp = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(temp.cleanup)
+    source, CLASSES = Path(temp.name) / 'src', Path(temp.name) / 'classes'
+    stubs = {
+        'android/database/Cursor.java': '''package android.database;
+public interface Cursor extends AutoCloseable { boolean moveToNext(); boolean moveToFirst();
+ int getColumnIndexOrThrow(String n); String getString(int i); int getInt(int i); long getLong(int i); int getCount(); void close(); }''',
+        'android/os/Process.java': 'package android.os; public class Process { public static int myUid() { return -1; } }',
+        'android/database/sqlite/SQLiteDatabase.java': '''package android.database.sqlite;
+public class SQLiteDatabase implements AutoCloseable {
+ public interface CursorFactory {}
+ public static final int OPEN_READWRITE = 0, OPEN_READONLY = 1;
+ public static SQLiteDatabase openDatabase(java.io.File p, OpenParams o) { throw new AssertionError(); }
+ public static class OpenParams { public static class Builder {
+  public Builder addOpenFlags(int f) { return this; } public Builder setOpenFlags(int f) { return this; }
+  public Builder setJournalMode(String m) { return this; } public Builder setSynchronousMode(String m) { return this; }
+  public OpenParams build() { return null; } } }
+ public android.database.Cursor rawQuery(String s, String[] a) { throw new AssertionError(); }
+ public void execSQL(String s) {} public void beginTransaction() {} public void setTransactionSuccessful() {}
+ public void endTransaction() {} public void close() {} }'''}
+    for name, text in stubs.items():
+        path = source / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    CLASSES.mkdir()
+    subprocess.run(['javac', '-nowarn', '-d', str(CLASSES), *map(str, source.rglob('*.java')),
+                    str(ROOT / 'native/OPAirShareLSPosed.java')], check=True)
+
+
 def plan(layout, apk='/data/app/test/base.apk'):
-    return subprocess.check_output(['java', '-cp', str(ROOT / 'build/lsposed/classes'),
+    return subprocess.check_output(['java', '-cp', str(CLASSES),
                                     'OPAirShareLSPosed', '--sql', layout, apk], text=True, stderr=subprocess.PIPE)
 
 
