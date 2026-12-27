@@ -395,6 +395,7 @@ final class NativeNetworkLease {
                     return chain.proceed();
                 });
             } catch (Throwable failure) { Log.w(TAG, "NATIVE_COEX AP preparation adaptation unavailable", failure); }
+            installAutojoinHook(entry);
             try {
                 // Allow Mosey 60715/90343 to initialize on MTK D2D (WIFI_FEATURE_D2D_WHEN_INFRA_STA_DISABLED)
                 // even when the Android Wi-Fi toggle is turned OFF, instead of suspending forever.
@@ -688,6 +689,23 @@ final class NativeNetworkLease {
             Log.w(TAG, "NATIVE_COUNTRY " + country + " rejected; retrying with " + WifiCountry.FALLBACK, rejected);
             updateCountry(active, legacy, WifiCountry.FALLBACK);
             start.invoke(active, new int[]{channel}, TOKEN, config);
+        }
+    }
+
+    /**
+     * Mosey turns off Android's global auto-join for as long as its session runs. The module
+     * keeps that session up permanently, so the phone would never rejoin a saved network.
+     */
+    private static void installAutojoinHook(Entry entry) {
+        try {
+            Method autojoin = WifiManager.class.getMethod("allowAutojoinGlobal", boolean.class);
+            entry.hook(autojoin).intercept(chain -> {
+                if (Boolean.TRUE.equals(chain.getArg(0)) || isDisconnect5gMode()) return chain.proceed();
+                Log.i(TAG, "NATIVE_LEASE kept Wi-Fi auto-join enabled");
+                return chain.proceed(new Object[]{true});
+            });
+        } catch (Throwable failure) {
+            Log.w(TAG, "Wi-Fi auto-join hook unavailable", failure);
         }
     }
 
