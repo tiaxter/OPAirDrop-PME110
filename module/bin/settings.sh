@@ -47,6 +47,7 @@ status() {
     case "$active" in quickshare|oshare|both) ;; *) active=both;; esac
     wifi5g_mode=$(read_setting opairshare_wifi5g_mode)
     case "$wifi5g_mode" in coexist|disconnect5g) ;; *) wifi5g_mode=disconnect5g;; esac
+    fast_send=on; [ "$(read_setting opairshare_fast_send)" = off ] && fast_send=off
     awdl_channel=$(dumpsys activity service com.google.android.mosey/.ExternalSharingService 2>/dev/null | sed -n 's/.*OPAIRSHARE_NATIVE .*activeChannel=\([0-9]*\).*/\1/p' | head -n 1)
     [ "$awdl_channel" = 0 ] && awdl_channel=
     awdl=idle; pidof mosey_server >/dev/null && awdl=running
@@ -56,7 +57,7 @@ status() {
     callback=off; pidof com.google.android.mosey >/dev/null && callback=on
     version=$(sed -n 's/^version=//p' "$MODDIR/module.prop")
     if [ "${1:-}" = summary ]; then
-        json version "$version" share_mode "$mode" share_mode_active "$active" wifi5g_mode "$wifi5g_mode" \
+        json version "$version" share_mode "$mode" share_mode_active "$active" wifi5g_mode "$wifi5g_mode" fast_send "$fast_send" \
             kernel "$kernel" expected_kernel "$EXPECTED_KERNEL" mosey_version "$mosey_version" expected_mosey "$EXPECTED_MOSEY" \
             mosey_supported "$mosey_supported" supported_mosey "$SUPPORTED_MOSEY_VERSIONS" last_error "$last_error" \
             follow_oshare "$follow" visibility "$visibility" ready "$ready" session "$session" channel "$awdl_channel" \
@@ -71,7 +72,7 @@ status() {
         kernel "$kernel" expected_kernel "$EXPECTED_KERNEL" mosey_version "$mosey_version" expected_mosey "$EXPECTED_MOSEY" \
         mosey_supported "$mosey_supported" supported_mosey "$SUPPORTED_MOSEY_VERSIONS" last_error "$last_error" \
         follow_oshare "$follow" visibility "$visibility" \
-        share_mode "$mode" share_mode_active "$active" wifi5g_mode "$wifi5g_mode" \
+        share_mode "$mode" share_mode_active "$active" wifi5g_mode "$wifi5g_mode" fast_send "$fast_send" \
         airdrop_name "${custom:-$default}" airdrop_name_default "$default" airdrop_name_custom "$custom" \
         receive_directory "$directory" ready "$ready" editable on session "$session" \
         frequency '' channel "$awdl_channel" network '' radio '' matcher '' pending '' phy '' mcs '' nss '' batch '' collect '' \
@@ -94,6 +95,10 @@ case "${1:-status}" in
     follow-oshare)
         case "$2" in on|off) ;; *) exit 2;; esac
         settings put global opairshare_follow_oshare "$2" || exit 1
+        status;;
+    fast-send)
+        case "${2:-}" in on|off) ;; *) exit 2;; esac
+        settings put global opairshare_fast_send "$2" || exit 1
         status;;
     name-set) write_hex opairshare_airdrop_name_hex "${2:-}";;
     name-reset) settings delete global opairshare_airdrop_name_hex >/dev/null; status;;

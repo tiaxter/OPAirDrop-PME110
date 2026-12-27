@@ -13,6 +13,8 @@ java -cp "$work" OutgoingTransfersTest
 java -Duser.language=it -Duser.country=IT -cp "$work" IncomingTransfersTest
 javac -d "$work" "$root/app/src/main/java/com/tlsu/oshareairdrop/AirDropName.java" "$root/tests/AirDropNameTest.java"
 java -cp "$work" AirDropNameTest
+javac -cp "$work" -d "$work" "$src/FastSend.java" "$root/tests/FastSendTest.java"
+java -cp "$work" com.tlsu.oshareairdrop.FastSendTest
 
 java -Duser.language=it -Duser.country=IT -cp "$work" AirDropPresentationTest
 

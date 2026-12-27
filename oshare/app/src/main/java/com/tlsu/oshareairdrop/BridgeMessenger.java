@@ -315,25 +315,28 @@ public final class BridgeMessenger {
         } catch (Throwable t) {
             commandResult(command, uid, reply, false, String.valueOf(t.getMessage()));
             Log.e(TAG, "bridge command failed", t);
-            try {
-                JSONObject request;
-                try { request = new JSONObject(json); } catch (Throwable ignored) { request = new JSONObject(); }
-                Throwable cause = t;
-                while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
-                sendEvent(new JSONObject().put("ev", "error").put("id", request.optLong("id"))
-                        .put("cmd", request.optString("cmd")).put("session", request.optString("session"))
-                        .put("requestId", request.optString("requestId"))
-                        .put("code", cause instanceof OutgoingTransfers.BusyException ? "busy" : "failed")
-                        .put("message", cause instanceof OutgoingTransfers.BusyException
-                                ? cause.getMessage() : String.valueOf(cause)));
-            } catch (Throwable ignored) {
-            }
+            emitFailure(command, t);
         } finally {
             if ("send_files".equals(command.optString("cmd")) || "send_content".equals(command.optString("cmd")))
                 PREPARATIONS.release(uid, command.optString("session"));
             closeFiles(files);
         }
     }
+
+    static void emitFailure(JSONObject request, Throwable failure) {
+        try {
+            Throwable cause = failure;
+            while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
+            sendEvent(new JSONObject().put("ev", "error").put("id", request.optLong("id"))
+                    .put("cmd", request.optString("cmd")).put("session", request.optString("session"))
+                    .put("requestId", request.optString("requestId"))
+                    .put("code", cause instanceof OutgoingTransfers.BusyException ? "busy" : "failed")
+                    .put("message", cause instanceof OutgoingTransfers.BusyException
+                            ? cause.getMessage() : String.valueOf(cause)));
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static void closeFiles(ArrayList<ParcelFileDescriptor> files) {
         if (files != null) for (ParcelFileDescriptor file : files) try { file.close(); } catch (Exception ignored) {}
     }

@@ -16,7 +16,7 @@ export interface Status extends Config {
  last_error?:string;
  follow_oshare?:Toggle;
  visibility?:'closed'|'contacts'|'everyone'|'unknown';
- share_mode:ShareMode;share_mode_active:ShareMode;wifi5g_mode?:Wifi5gMode;coexist_requested?:Toggle;coexist_reason?:string;version:string;airdrop_name:string;airdrop_name_default:string;airdrop_name_custom:string;receive_directory:string;ready:Toggle;editable:Toggle;session:Toggle;frequency:string;channel:string;network:string;radio:string;matcher:string;pending:string;phy:string;mcs:string;nss:string;batch:string;collect:string;callback:Toggle;awdl:string;quickshare:string;oshare:string}
+ share_mode:ShareMode;share_mode_active:ShareMode;wifi5g_mode?:Wifi5gMode;fast_send?:Toggle;coexist_requested?:Toggle;coexist_reason?:string;version:string;airdrop_name:string;airdrop_name_default:string;airdrop_name_custom:string;receive_directory:string;ready:Toggle;editable:Toggle;session:Toggle;frequency:string;channel:string;network:string;radio:string;matcher:string;pending:string;phy:string;mcs:string;nss:string;batch:string;collect:string;callback:Toggle;awdl:string;quickshare:string;oshare:string}
 const allowed={coexist:['on'],scope:['auto'],profile:['fast','vht','on','off'],autostart:['on','off']};
 export class ApiError extends Error {constructor(public code:number,message:string){super(message)}}
 const command='/system/bin/sh /data/adb/modules/opairshare_pme110/bin/settings.sh';
@@ -64,6 +64,7 @@ export const API={
  },
  async saveShareMode(mode:ShareMode):Promise<Status>{if(!shareModes.includes(mode))throw new ApiError(2,'分享入口超出允许范围');const actual=parseStatus(await exec(`share-mode ${mode}`));if(actual.share_mode!==mode)throw new ApiError(-4,'分享入口读回结果与保存值不一致，请刷新核对');return actual;},
  async saveWifi5gMode(mode:Wifi5gMode):Promise<Status>{if(!wifi5gModes.includes(mode))throw new ApiError(2,'5GHz Wi-Fi 策略超出允许范围');const actual=parseStatus(await exec(`wifi5g-mode ${mode}`));if(actual.wifi5g_mode!==mode)throw new ApiError(-4,'5GHz Wi-Fi 策略读回结果与保存值不一致，请刷新核对');return actual;},
+ async saveFastSend(enabled:boolean):Promise<Status>{const value=enabled?'on':'off';const actual=parseStatus(await exec(`fast-send ${value}`));if(actual.fast_send!==value)throw new ApiError(-4,'快速发送设置未生效，请刷新核对');return actual;},
  async save(config:Config):Promise<Status>{validate(config);const actual=parseStatus(await exec(`apply ${config.coexist} ${config.scope} ${config.profile} ${config.autostart}`));if(!equal(configOf(actual),config))throw new ApiError(-4,'读回设置与保存值不一致，请核对');return actual;},
  async saveName(value:string):Promise<Status>{const name=value.trim();const hex=nameHex(name);const actual=parseStatus(await exec(hex?`name-set ${hex}`:'name-reset'));if(actual.airdrop_name_custom!==name)throw new ApiError(-4,'名称读回结果与保存值不一致，请刷新核对');return actual;},
  async saveDirectory(value:string):Promise<Status>{const path=value.trim();const hex=directoryHex(path);const actual=parseStatus(await exec(hex?`receive-directory-set ${hex}`:'receive-directory-reset'));if(actual.receive_directory!==path)throw new ApiError(-4,'目录读回结果与保存值不一致，请刷新核对');return actual;},

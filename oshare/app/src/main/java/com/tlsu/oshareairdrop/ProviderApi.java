@@ -56,6 +56,8 @@ public final class ProviderApi {
     private static volatile boolean panelDiscovery, receiverDiscovery;
     private static boolean advertising;
     private static long lastWakeupRefreshAt;
+    private static volatile long discoveryStoppedAt;
+    private static volatile FastSend<File> fastSend;
 
     private ProviderApi() {}
 
@@ -118,7 +120,7 @@ public final class ProviderApi {
         }
     }
 
-    static void targetFound(Object target) { onTargetFound(target); }
+    static void targetFound(Object target) { onTargetDiscovered(target); }
 
     static void targetLost(Object target) { onTargetLost(target); }
 
@@ -222,7 +224,7 @@ public final class ProviderApi {
 
     static void discoveryEvent90343(String type, Object target) {
         switch (type) {
-            case "target": onTargetFound(target); break;
+            case "target": onTargetDiscovered(target); break;
             case "target_lost": onTargetLost(target); break;
             case "target_updated": targetUpdated(target); break;
             default: break;
@@ -249,7 +251,7 @@ public final class ProviderApi {
         if (target == null) return null;
         switch (method) {
             case "a":
-                onTargetFound(target);
+                onTargetDiscovered(target);
                 break;
             case "c":
                 onTargetLost(target);
@@ -304,6 +306,7 @@ public final class ProviderApi {
                 // Release ownership before notifying clients; rendering must not retain the lease.
                 OUTGOING_TARGETS.remove(lease);
                 completedCache = lease.resource;
+                fastSendEnded(lease);
             }
             TARGETS.put(id, target);
             JSONObject json = targetJson(target);
@@ -330,6 +333,14 @@ public final class ProviderApi {
             }
         }
         return null;
+    }
+
+    /** Reported by Mosey itself, unlike the remembered peers that ensureDiscovery repeats. */
+    private static void onTargetDiscovered(Object target) {
+        onTargetFound(target);
+        FastSend<File> send = fastSend;
+        if (send != null) try { send.found(longField(target, "a"), android.os.SystemClock.elapsedRealtime()); }
+        catch (RuntimeException unavailable) { Log.w(TAG, "found peer has no id", unavailable); }
     }
 
     private static void onTargetFound(Object target) {
@@ -398,6 +409,7 @@ public final class ProviderApi {
         receiverDiscovery = false;
         try { haltDiscovery(); }
         catch (Throwable failure) { Log.w(TAG, "haltDiscovery during channel switch failed", failure); }
+        discoveryStoppedAt = android.os.SystemClock.elapsedRealtime();
         return hadPanel;
     }
 
@@ -489,7 +501,8 @@ public final class ProviderApi {
     }
 
     static synchronized void pulseDiscoveryAfterChannelStart() {
-        if (!panelDiscovery || isTransferBusy() || modern()) return;
+        if (modern()) return;
+        if (!fastSendWaiting() && (!panelDiscovery || isTransferBusy())) return;
         if (!discovering) {
             try { ensureDiscovery(); }
             catch (Throwable failure) { Log.w(TAG, "post-channel ensureDiscovery failed", failure); }
@@ -672,6 +685,7 @@ public final class ProviderApi {
     }
 
     public static synchronized void sendContent(JSONArray uris, String text, long targetId, String session) {
+        requireSettledChannel();
         sendContent(uris, text, targetId, OUTGOING.begin(targetId, null, session));
     }
 
@@ -781,6 +795,7 @@ public final class ProviderApi {
     public static void sendFiles(JSONArray names, List<ParcelFileDescriptor> files, long targetId, String session) {
         if (files == null || files.isEmpty() || names.length() != files.size())
             throw new IllegalArgumentException("file descriptor count differs");
+        requireSettledChannel();
         File directory = new File(HostContext.get().getCacheDir(), "oshare-outgoing/" + UUID.randomUUID());
         if (!directory.mkdirs()) throw new IllegalStateException("cannot create outgoing cache");
         boolean submitted = false;
@@ -822,7 +837,7 @@ public final class ProviderApi {
                 uris.put(Uri.fromFile(file).toString());
             }
             lease.submitted(bytes, startedAt, android.os.SystemClock.elapsedRealtime());
-            sendContent(uris, null, targetId, lease);
+            if (!startFastSend(uris, lease, bytes)) sendContent(uris, null, targetId, lease);
             submitted = true;
         } catch (Exception e) {
             throw new IllegalStateException("cannot stage shared files", e);
@@ -833,6 +848,111 @@ public final class ProviderApi {
                 deleteTree(directory);
             }
         }
+    }
+
+    /** True while a large send may hold the 5 GHz channel; every kind of end releases it. */
+    static boolean fastSendActive() {
+        FastSend<File> send = fastSend;
+        return send != null && send.borrowing && OUTGOING.isCurrent(send.lease);
+    }
+
+    private static boolean fastSendWaiting() {
+        FastSend<File> send = fastSend;
+        return send != null && !send.submitted && OUTGOING.isCurrent(send.lease);
+    }
+
+    /** A new send would be lost if it started while the channel is changing. */
+    private static void requireSettledChannel() {
+        if (fastSendWaiting()) throw new IllegalStateException(Text.get("busy"));
+    }
+
+    private static void fastSendEnded(OutgoingTransfers.Lease<File> lease) {
+        FastSend<File> send = fastSend;
+        if (send == null || send.lease != lease) return;
+        fastSend = null;
+        if (send.borrowing) NativeNetworkLease.recheck();
+    }
+
+    /** Runs on the bridge worker, which a channel switch needs, so the switch has its own thread. */
+    private static boolean startFastSend(JSONArray uris, OutgoingTransfers.Lease<File> lease, long bytes) {
+        if (!v90343()) return false;
+        try {
+            String setting = android.provider.Settings.Global.getString(
+                    HostContext.get().getContentResolver(), FastSend.SETTING);
+            if (!FastSend.worthwhile(bytes, setting) || !OUTGOING_TARGETS.isEmpty()
+                    || IncomingReceiver.busy() || nativeReceiveBusy()
+                    || !NativeNetworkLease.canBorrowFastChannel()) return false;
+        } catch (Exception failure) {
+            Log.w(TAG, "FAST_SEND unavailable", failure);
+            return false;
+        }
+        FastSend<File> send = new FastSend<>(lease);
+        fastSend = send;
+        new Thread(() -> {
+            try { findPeerOnFastChannel(send); }
+            catch (Throwable failure) { Log.w(TAG, "FAST_SEND channel change failed", failure); }
+            BridgeMessenger.execute(() -> submitFastSend(send, uris));
+        }, "OShareFastSend").start();
+        return true;
+    }
+
+    private static void findPeerOnFastChannel(FastSend<File> send) {
+        long startedAt = android.os.SystemClock.elapsedRealtime();
+        if (!NativeNetworkLease.borrowFastChannel(() -> send.borrowing = true)) return;
+        boolean found = awaitPeer(send);
+        Log.i(TAG, "FAST_SEND peer found=" + found + " after_ms="
+                + (android.os.SystemClock.elapsedRealtime() - startedAt));
+        if (found || !OUTGOING.isCurrent(send.lease)) return;
+        send.borrowing = false;
+        NativeNetworkLease.returnFastChannel();
+        Log.i(TAG, "FAST_SEND back on the normal channel found=" + awaitPeer(send));
+    }
+
+    private static boolean awaitPeer(FastSend<File> send) {
+        // The share panel may be closed already, and reception stays released during a send.
+        BridgeMessenger.execute(() -> {
+            try { if (OUTGOING.isCurrent(send.lease)) startReceiverDiscovery(); }
+            catch (RuntimeException failure) { Log.w(TAG, "FAST_SEND discovery failed", failure); }
+        });
+        long deadline = android.os.SystemClock.elapsedRealtime() + FastSend.FIND_TIMEOUT_MS;
+        while (!send.foundSince(discoveryStoppedAt)) {
+            if (!OUTGOING.isCurrent(send.lease) || android.os.SystemClock.elapsedRealtime() >= deadline) return false;
+            android.os.SystemClock.sleep(50);
+        }
+        return true;
+    }
+
+    private static void submitFastSend(FastSend<File> send, JSONArray uris) {
+        if (!OUTGOING.isCurrent(send.lease)) return; // cancelled while waiting
+        send.submitted = true;
+        try { sendContent(uris, null, send.lease.targetId, send.lease); }
+        catch (RuntimeException failure) {
+            Log.e(TAG, "FAST_SEND submission failed", failure);
+            releaseUnsent(send.lease);
+            try {
+                BridgeMessenger.emitFailure(new JSONObject().put("cmd", "send_files")
+                        .put("id", send.lease.targetId).put("session", send.lease.session), failure);
+            } catch (org.json.JSONException impossible) { Log.w(TAG, "FAST_SEND failure not reported", impossible); }
+        }
+    }
+
+    private static void releaseUnsent(OutgoingTransfers.Lease<File> lease) {
+        OUTGOING.finish(lease);
+        fastSendEnded(lease);
+        OwnedOutgoingFiles.release(lease.resource);
+        deleteTree(lease.resource);
+    }
+
+    /** Mosey does not know this send yet, so there is no transfer to cancel there. */
+    private static boolean cancelWaitingFastSend(long targetId) {
+        FastSend<File> send = fastSend;
+        if (!fastSendWaiting() || send.lease.targetId != targetId) return false;
+        releaseUnsent(send.lease);
+        try {
+            emit("transfer", new JSONObject().put("id", targetId).put("session", send.lease.session)
+                    .put("incoming", false).put("status", 1009).put("terminal", true).put("progress", 0));
+        } catch (org.json.JSONException impossible) { Log.w(TAG, "FAST_SEND cancel not reported", impossible); }
+        return true;
     }
 
     /** Copies left by a killed process. Runs on the bridge worker before any new send. */
@@ -915,6 +1035,7 @@ public final class ProviderApi {
     }
 
     public static synchronized void cancel(long targetId) {
+        if (cancelWaitingFastSend(targetId)) return;
         OutgoingTransfers.Lease<File> lease = OUTGOING.current(targetId);
         Object target = lease == null ? null : OUTGOING_TARGETS.get(lease);
         if (target == null) target = TARGETS.get(targetId);

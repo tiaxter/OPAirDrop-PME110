@@ -210,7 +210,7 @@ final class NativeNetworkLease {
         if (softAp5g) return 6;
         // Wi-Fi OFF or disconnect5g mode frees the 5 GHz radio for the fast channel of this country.
         int fast = fastChannel();
-        if (!isWifiEnabled() || isDisconnect5gMode()) return fast;
+        if (!isWifiEnabled() || isDisconnect5gMode() || ProviderApi.fastSendActive()) return fast;
         return DiscoveryChannels.resolveChannel(
                 connectedWifiFrequency(), false, fast);
     }
@@ -647,6 +647,37 @@ final class NativeNetworkLease {
             activeChannel = 0;
             Log.w(TAG, "NATIVE_LEASE start failed", failure);
         }
+    }
+
+    /** Only a session on Ch 6 because of a 5 GHz connection gains from the fast channel. */
+    static boolean canBorrowFastChannel() {
+        return ownsSession() && client != null && explicitChannel() == 0 && activeChannel == 6
+                && fastChannel() != 6 && !isDisconnect5gMode() && !isSoftApActive()
+                && connectedWifiFrequency() >= 5150;
+    }
+
+    /** Returns false if nothing changed. The caller must not be on the bridge worker. */
+    static synchronized boolean borrowFastChannel(Runnable claim) {
+        if (!canBorrowFastChannel()) return false;
+        claim.run();
+        return switchToSelectedLocked();
+    }
+
+    static synchronized void returnFastChannel() { switchToSelectedLocked(); }
+
+    private static boolean switchToSelectedLocked() {
+        int desired = selectedChannel();
+        // Without a client the regular reconciliation restarts the session.
+        if (client == null || desired == activeChannel) return false;
+        pendingChannel = 0;
+        switchChannelLocked(activeChannel, desired);
+        return true;
+    }
+
+    /** Notice a finished fast send now; the usual debounce lets the connection close first. */
+    static void recheck() {
+        Handler handler = leaseHandler;
+        if (handler != null) handler.post(NativeNetworkLease::reconcileSafely);
     }
 
     private static void switchChannelLocked(int previous, int desired) {

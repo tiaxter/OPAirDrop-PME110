@@ -109,6 +109,16 @@ AirDrop 的 AWDL 信道与手机自己的 Wi-Fi / 热点互相影响，本模块
 - 开启 5GHz 热点、切回「保持 5GHz Wi-Fi 连接」或模块停止时，会自动恢复 Wi-Fi 自动连接。
 - 该策略并非只在文件传输的几秒内生效：只要模块在运行且手机连着 5GHz Wi-Fi，就会暂停它，之后手机会连回 2.4GHz 或保持断开。不想断开 5GHz Wi-Fi 的话请选「保持 5GHz Wi-Fi 连接」，代价是速度明显下降。
 
+### 大文件快速发送
+
+选择「保持 5GHz Wi-Fi 连接」时，从手机发送 5 MB 以上文件会临时切到 5GHz 信道，结束、取消或失败后自动切回 Ch 6。可在 WebUI 的同一页面关闭。
+
+- PME110 实测（路由器 Ch 36，AWDL Ch 44，100 MB）：手机→Mac 12.4 MB/s。
+- Wi-Fi 不会断开，但驱动需在两个信道间切换，期间手机几乎无法上网。
+- 仅限从手机发送。接收大文件时，关闭手机 Wi-Fi 仍然最快。
+
+> 🇮🇹 I file oltre 5 MB inviati dal telefono usano il canale veloce senza scollegare il Wi-Fi. Durante l'invio Internet sul telefono quasi si ferma. In ricezione conviene ancora spegnere il Wi-Fi.
+
 ### 为什么 2.4GHz Ch 6 会慢
 
 MTK Wonder 在 Ch 6 上的物理速率并不低（HT20 2SS MCS11，约 78 Mbps）。慢的原因是 Mac 一侧：Mac 自己连着 5GHz Wi-Fi 时，只给 AWDL 的 Ch 6 分配 16 个时隙中的 1~3 个，而且时隙零散，导致 TCP 重传和长时间等待。这不是手机端能单独修好的。
