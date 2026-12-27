@@ -38,14 +38,14 @@ public final class DiscoveryChannels {
         return is5GhzOr6Ghz(staMhz) ? CHANNEL_24_GHZ : fast;
     }
 
-    public static int resolveChannel(int staMhz, boolean softAp5Ghz, int activeChannel, int fast) {
+    /** Channel while Wi-Fi is on and keeps priority; staMhz is 0 when it is not connected. */
+    public static int resolveChannel(int staMhz, boolean softAp5Ghz, int fast) {
         // Protect 5/6 GHz SoftAP visibility above all else: keep AWDL on 2.4 GHz Ch 6.
         if (softAp5Ghz) return CHANNEL_24_GHZ;
-        if (supportedBand(staMhz)) return channelForFrequency(staMhz, fast);
-        if (activeChannel == CHANNEL_24_GHZ || activeChannel == fast) {
-            return activeChannel;
-        }
-        return fast;
+        // AWDL on 5 GHz makes the driver skip 5 GHz scans: without a connection the
+        // phone would never see, and so never join, a 5 GHz network.
+        if (!supportedBand(staMhz)) return CHANNEL_24_GHZ;
+        return channelForFrequency(staMhz, fast);
     }
 
     public static List<?> select(String policy, int staMhz, boolean connected,

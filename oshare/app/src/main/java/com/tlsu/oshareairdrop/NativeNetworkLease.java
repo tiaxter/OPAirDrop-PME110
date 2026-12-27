@@ -210,7 +210,7 @@ final class NativeNetworkLease {
         int fast = fastChannel();
         if (!isWifiEnabled() || isDisconnect5gMode()) return fast;
         return DiscoveryChannels.resolveChannel(
-                connectedWifiFrequency(), false, activeChannel, fast);
+                connectedWifiFrequency(), false, fast);
     }
 
     static String diagnostics() {

@@ -15,26 +15,23 @@ public final class DiscoveryChannelsTest {
         for (int freq : new int[]{0, 2399, 2485, 5149, 7126, 9000}) {
             check(DiscoveryChannels.channelForFrequency(freq, 149) == 149);
         }
-        check(DiscoveryChannels.resolveChannel(5785, false, 149, 149) == 6);
-        check(DiscoveryChannels.resolveChannel(2437, false, 6, 149) == 149);
-        check(DiscoveryChannels.resolveChannel(0, false, 6, 149) == 6);
-        check(DiscoveryChannels.resolveChannel(0, false, 149, 149) == 149);
-        check(DiscoveryChannels.resolveChannel(0, false, 0, 149) == 149);
+        check(DiscoveryChannels.resolveChannel(5785, false, 149) == 6);
+        check(DiscoveryChannels.resolveChannel(2437, false, 149) == 149);
+        check(DiscoveryChannels.resolveChannel(0, false, 149) == 6);
         // 5 GHz SoftAP always forces AWDL to Ch 6 regardless of STA band or prior active channel.
-        check(DiscoveryChannels.resolveChannel(2437, true, 149, 149) == 6);
-        check(DiscoveryChannels.resolveChannel(5785, true, 149, 149) == 6);
-        check(DiscoveryChannels.resolveChannel(0, true, 149, 149) == 6);
-        check(DiscoveryChannels.resolveChannel(2437, false, 6, 149) == 149);
+        check(DiscoveryChannels.resolveChannel(2437, true, 149) == 6);
+        check(DiscoveryChannels.resolveChannel(5785, true, 149) == 6);
+        check(DiscoveryChannels.resolveChannel(0, true, 149) == 6);
+        check(DiscoveryChannels.resolveChannel(2437, false, 149) == 149);
 
         // Country selects the 5 GHz channel on which Apple devices meet.
         for (String low : List.of("IT", "DE", "GB", "RU", "TR", "ZA")) check(DiscoveryChannels.fastChannel(low) == 44);
         for (String high : List.of("CN", "US", "IN", "KR", "AU")) check(DiscoveryChannels.fastChannel(high) == 149);
         for (String slow : new String[]{"JP", "", null}) check(DiscoveryChannels.fastChannel(slow) == 6);
-        check(DiscoveryChannels.resolveChannel(2437, false, 6, 44) == 44);
-        check(DiscoveryChannels.resolveChannel(5180, false, 44, 44) == 6);
-        check(DiscoveryChannels.resolveChannel(0, false, 149, 44) == 44);  // country changed
-        check(DiscoveryChannels.resolveChannel(0, false, 6, 44) == 6);
-        check(DiscoveryChannels.resolveChannel(0, true, 44, 44) == 6);
+        check(DiscoveryChannels.resolveChannel(2437, false, 44) == 44);
+        check(DiscoveryChannels.resolveChannel(5180, false, 44) == 6);
+        check(DiscoveryChannels.resolveChannel(0, false, 44) == 6);
+        check(DiscoveryChannels.resolveChannel(0, true, 44) == 6);
         check(parseVarints(DiscoveryChannels.buildStartMoseyConfig(44, 0)).get(9) == 2);
 
         // Verify MTK-safe StartMoseyConfig protobuf encoding & sanitization.
