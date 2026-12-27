@@ -47,6 +47,26 @@ grant_mosey_permissions() {
     done
     [ -n "$grant_list" ] && [ -z "$grant_failed" ]
 }
+# KernelSU "umount modules" hides the Mosey APKs mounted by this module from
+# Mosey itself, which then crashes at startup. Exempt only Mosey; the global
+# setting and every other app keep the user's choice. The profile is tied to
+# the app UID, so check it on every boot. Needs ksud with "profile get/set".
+KSUD=${KSUD:-/data/adb/ksud}
+keep_mosey_mounts() {
+    [ -x "$KSUD" ] || return 0
+    profile=$("$KSUD" profile get com.google.android.mosey 2>/dev/null) || return 1
+    case "$profile" in
+        *'"allow_su": true'*) return 0 ;;
+        *'"umount_modules": false'*) return 0 ;;
+    esac
+    printf '%s\n' "$profile" |
+        sed -e 's/"use_default": true/"use_default": false/' -e 's/"umount_modules": true/"umount_modules": false/' |
+        "$KSUD" profile set - >/dev/null 2>&1 || return 1
+    case "$("$KSUD" profile get com.google.android.mosey 2>/dev/null)" in
+        *'"umount_modules": false'*) return 0 ;;
+    esac
+    return 1
+}
 DAEMON_SHA=c56a69c00500d3bf91063560e2452b4d6e216ff63b659831b3cae2f01e75d827
 FFI_SHA=ec8f58c686046788bacb628793c83c28f7659e524cf23afaf5511bf32af5447a
 mkdir -p "$STATE"

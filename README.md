@@ -121,15 +121,18 @@ MTK Wonder 在 Ch 6 上的物理速率并不低（HT20 2SS MCS11，约 78 Mbps�
 - **`send returned 13` 过期目标报错（`v1.1.14`）**：`Mosey` 返回 `13`（找不到对应活跃控制器）时自动从列表移除该失效目标并提示「设备状态已过期，请稍后重试」。
 - **冷启动握手风暴与首次打开发现不稳定（`v1.1.17`–`v1.1.19`）**：`BridgeMessenger` 改为复用单例 `server` `Messenger` 并去重重复 `attach()`，每次打开互传强制下发 `discover_start`，通道启动后 `600ms` 防抖补发发现脉冲。`mosey` 就绪后打开分享面板约 `0.26~0.54s` 即可发现设备。
 
-### KernelSU「Kernel umount」（未证实的假设）
+### KernelSU「Kernel umount」
 
 在内核 `ab16372235` 的 PME110（KernelSU-Next + Hybrid Mount）上，Mosey 曾在启动时崩溃，
-日志为 `GraphicsEnvironment.queryAngleChoice` 的 `NullPointerException`。目前的**假设**是 KernelSU 的
-「Kernel umount」对 Mosey 隐藏了本模块挂载的文件；**尚未证实**。遇到相同崩溃时，可先关闭该选项并重启 Mosey 再试。
+日志为 `GraphicsEnvironment.queryAngleChoice` 的 `NullPointerException`：「Kernel umount」对 Mosey 隐藏了本模块挂载的 APK。
+仅对 Mosey 关闭卸载后，崩溃不再出现（仅在一台设备上验证）。模块现在每次启动时会自动为 Mosey 设置该例外，
+全局选项和其他应用不受影响；需要支持 `ksud profile get/set` 的 KernelSU-Next，否则请在管理器中为 Mosey 手动关闭「卸载模块」。
 
-> 🇮🇹 **Nota (ipotesi non confermata):** con KernelSU-Next, l'opzione «Kernel umount» potrebbe nascondere a Mosey
-> i file montati dal modulo e causarne il crash (`NullPointerException` in `GraphicsEnvironment.queryAngleChoice`).
-> Se compare questo crash, prova a disattivare l'opzione e a riavviare Mosey.
+> 🇮🇹 **Nota:** con KernelSU-Next, «Kernel umount» nascondeva a Mosey gli APK montati dal modulo e la faceva
+> andare in crash (`NullPointerException` in `GraphicsEnvironment.queryAngleChoice`). Con l'esclusione per la sola Mosey
+> il crash non è più comparso (verificato su un solo telefono). Ora il modulo la imposta da solo a ogni avvio, senza
+> toccare l'opzione globale né le altre app. Serve un `ksud` con `profile get/set`; altrimenti va impostata a mano
+> nel manager, disattivando «Umount modules» per Mosey.
 
 ### 使用注意
 

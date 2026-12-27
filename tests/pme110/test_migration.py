@@ -163,6 +163,31 @@ dumpsys() { echo 'Hidden system packages: versionCode=27391 minSdk=36'; }
         start = (ROOT/'module/bin/start.sh').read_text()
         self.assertLess(start.index('\ngrant_mosey_permissions'), start.index('am force-stop'))
 
+    def run_keep_mosey_mounts(self, profile, broken=False):
+        common = (ROOT/'module/bin/common.sh').read_text()
+        body = common[common.index('KSUD=${KSUD'):common.index('DAEMON_SHA=')]
+        with tempfile.TemporaryDirectory() as directory:
+            store, ksud = Path(directory)/'profile', Path(directory)/'ksud'
+            store.write_text(profile)
+            ksud.write_text('#!/bin/sh\ncase "$2" in\nget) cat "$STORE" ;;\nset) '
+                            + ('exit 1' if broken else 'cat > "$STORE.new" && mv "$STORE.new" "$STORE"')
+                            + ' ;;\nesac\n')
+            ksud.chmod(0o755)
+            result = subprocess.run(['sh', '-c', body + '\nkeep_mosey_mounts'],
+                                    env={**os.environ, 'KSUD': str(ksud), 'STORE': str(store)})
+            return result.returncode, store.read_text()
+
+    def test_mosey_is_exempted_from_kernel_umount(self):
+        default = ('{\n  "uid": 10029,\n  "allow_su": false,\n  "non_root": {\n'
+                   '    "use_default": true,\n    "umount_modules": true\n  }\n}\n')
+        exempt = default.replace('"use_default": true', '"use_default": false').replace(
+            '"umount_modules": true', '"umount_modules": false')
+        self.assertEqual(self.run_keep_mosey_mounts(default), (0, exempt))
+        self.assertEqual(self.run_keep_mosey_mounts(exempt, broken=True), (0, exempt))
+        self.assertEqual(self.run_keep_mosey_mounts(default, broken=True), (1, default))
+        start = (ROOT/'module/bin/start.sh').read_text()
+        self.assertLess(start.index('\nkeep_mosey_mounts'), start.index('am force-stop'))
+
     def test_package_requires_every_kernel_module(self):
         common = (ROOT/'module/bin/common.sh').read_text()
         build = (ROOT/'tools/pme110/build.py').read_text()

@@ -63,6 +63,7 @@ sh "$MODDIR/bin/install-oshare.sh" "$MODDIR" boot || {
     echo "$(date '+%F %T') install-oshare.sh returned $rc; continuing startup"
 }
 grant_mosey_permissions || echo "$(date '+%F %T') Mosey permissions not granted:${grant_failed:- unknown}; continuing startup"
+keep_mosey_mounts || echo "$(date '+%F %T') KernelSU umount exemption for Mosey not set; continuing startup"
 setprop debug.opairshare.autodiscovery 1
 setprop debug.opairshare.nativenet 1
 setprop debug.opairshare.receiveonly 0
