@@ -17,7 +17,7 @@ export interface Status extends Config {
  last_error?:string;
  follow_oshare?:Toggle;
  visibility?:'closed'|'contacts'|'everyone'|'unknown';
- share_mode:ShareMode;share_mode_active:ShareMode;wifi5g_mode?:Wifi5gMode;fast_send?:Toggle;coexist_requested?:Toggle;coexist_reason?:string;version:string;airdrop_name:string;airdrop_name_default:string;airdrop_name_custom:string;receive_directory:string;ready:Toggle;editable:Toggle;session:Toggle;frequency:string;channel:string;network:string;radio:string;matcher:string;pending:string;phy:string;mcs:string;nss:string;batch:string;collect:string;callback:Toggle;awdl:string;quickshare:string;oshare:string}
+ share_mode:ShareMode;share_mode_active:ShareMode;wifi5g_mode?:Wifi5gMode;fast_send?:Toggle;screen_pause?:Toggle;coexist_requested?:Toggle;coexist_reason?:string;version:string;airdrop_name:string;airdrop_name_default:string;airdrop_name_custom:string;receive_directory:string;ready:Toggle;editable:Toggle;session:Toggle;frequency:string;channel:string;network:string;radio:string;matcher:string;pending:string;phy:string;mcs:string;nss:string;batch:string;collect:string;callback:Toggle;awdl:string;quickshare:string;oshare:string}
 const allowed={coexist:['on'],scope:['auto'],profile:['fast','vht','on','off'],autostart:['on','off']};
 export class ApiError extends Error {constructor(public code:number,message:string){super(message)}}
 const command='/system/bin/sh /data/adb/modules/opairshare_pme110/bin/settings.sh';
@@ -66,6 +66,7 @@ export const API={
  async saveShareMode(mode:ShareMode):Promise<Status>{if(!shareModes.includes(mode))throw new ApiError(2,t('err_failed'));const actual=parseStatus(await exec(`share-mode ${mode}`));if(actual.share_mode!==mode)throw new ApiError(-4,t('err_saved'));return actual;},
  async saveWifi5gMode(mode:Wifi5gMode):Promise<Status>{if(!wifi5gModes.includes(mode))throw new ApiError(2,t('err_failed'));const actual=parseStatus(await exec(`wifi5g-mode ${mode}`));if(actual.wifi5g_mode!==mode)throw new ApiError(-4,t('err_saved'));return actual;},
  async saveFastSend(enabled:boolean):Promise<Status>{const value=enabled?'on':'off';const actual=parseStatus(await exec(`fast-send ${value}`));if(actual.fast_send!==value)throw new ApiError(-4,t('err_saved'));return actual;},
+ async saveScreenPause(enabled:boolean):Promise<Status>{const value=enabled?'on':'off';const actual=parseStatus(await exec(`screen-pause ${value}`));if(actual.screen_pause!==value)throw new ApiError(-4,t('err_saved'));return actual;},
  async save(config:Config):Promise<Status>{validate(config);const actual=parseStatus(await exec(`apply ${config.coexist} ${config.scope} ${config.profile} ${config.autostart}`));if(!equal(configOf(actual),config))throw new ApiError(-4,t('err_saved'));return actual;},
  async saveName(value:string):Promise<Status>{const name=value.trim();const hex=nameHex(name);const actual=parseStatus(await exec(hex?`name-set ${hex}`:'name-reset'));if(actual.airdrop_name_custom!==name)throw new ApiError(-4,t('err_saved'));return actual;},
  async saveDirectory(value:string):Promise<Status>{const path=value.trim();const hex=directoryHex(path);const actual=parseStatus(await exec(hex?`receive-directory-set ${hex}`:'receive-directory-reset'));if(actual.receive_directory!==path)throw new ApiError(-4,t('err_saved'));return actual;},

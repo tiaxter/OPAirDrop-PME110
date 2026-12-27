@@ -15,6 +15,8 @@ javac -d "$work" "$root/app/src/main/java/com/tlsu/oshareairdrop/AirDropName.jav
 java -cp "$work" AirDropNameTest
 javac -cp "$work" -d "$work" "$src/FastSend.java" "$root/tests/FastSendTest.java"
 java -cp "$work" com.tlsu.oshareairdrop.FastSendTest
+javac -cp "$work" -d "$work" "$src/ScreenPause.java" "$root/tests/ScreenPauseTest.java"
+java -cp "$work" com.tlsu.oshareairdrop.ScreenPauseTest
 
 java -Duser.language=it -Duser.country=IT -cp "$work" AirDropPresentationTest
 

@@ -59,6 +59,11 @@ final class NativeNetworkLease {
     private static volatile boolean wifiOffYielded;
     private static volatile boolean softApBroadcastActive;
     private static volatile Handler leaseHandler;
+    private static final ScreenPause SCREEN_PAUSE = new ScreenPause();
+    /** The session was stopped for the screen; discovery and advertising wait for its return. */
+    private static volatile boolean screenPaused;
+    /** The session must stay down now, whoever asks for it. */
+    private static volatile boolean screenHold;
     private static int pendingChannel;
     private static long pendingChannelSince;
     private static long lastMissingLog;
@@ -90,6 +95,43 @@ final class NativeNetworkLease {
         } catch (Throwable failure) {
             return true;
         }
+    }
+
+    private static boolean isScreenOn() {
+        try { return HostContext.get().getSystemService(android.os.PowerManager.class).isInteractive(); }
+        catch (Throwable failure) { return true; }
+    }
+
+    /** Quick Share alone restarts nothing after a stop, so only sessions that OShare receives may pause. */
+    private static boolean screenPauseAllowed() {
+        try {
+            return ShareModeRuntime.current().usesOShare() && ScreenPause.enabled(
+                    android.provider.Settings.Global.getString(
+                            HostContext.get().getContentResolver(), ScreenPause.SETTING));
+        } catch (Throwable failure) { return false; }
+    }
+
+    /** Returns true while the session has to stay down. */
+    private static boolean pauseForScreenLocked() {
+        boolean screenOn = isScreenOn();
+        boolean due = SCREEN_PAUSE.due(!screenOn && screenPauseAllowed(), screenOn,
+                !screenOn && ProviderApi.isTransferBusy(), SystemClock.elapsedRealtime());
+        screenHold = due;
+        if (due && !screenPaused) {
+            // Discovery and advertising stay suspended until the session is back; otherwise
+            // Mosey would start the daemon again by itself.
+            ReceiveController.suspendForChannelSwitch();
+            screenPaused = true;
+            releaseDaemonLocked("screen_off");
+        }
+        return due;
+    }
+
+    private static void endScreenPauseLocked(String reason) {
+        if (!screenPaused) return;
+        screenPaused = false;
+        Log.i(TAG, "NATIVE_LEASE screen pause ended reason=" + reason);
+        ReceiveController.resumeAfterChannelSwitch();
     }
 
     private static String systemProperty(String key) {
@@ -232,6 +274,7 @@ final class NativeNetworkLease {
                     .append(" softAp5Ghz=").append(isSoftAp5GhzActive())
                     .append(" wifi5gMode=").append(isDisconnect5gMode() ? "disconnect5g" : "coexist")
                     .append(" wifiOffYielded=").append(wifiOffYielded)
+                    .append(" screenPaused=").append(screenPaused)
                     .append(" activeChannel=").append(activeChannel)
                     .append(" selectedChannel=").append(selectedChannel());
             Object provider = ProviderHolder.get();
@@ -322,6 +365,10 @@ final class NativeNetworkLease {
                             IBinder.class, byte[].class);
             entry.hook(start).intercept(chain -> {
                 if (!ownsSession()) return chain.proceed();
+                if (screenHold && !isScreenOn()) {
+                    entry.log(Log.INFO, TAG, "NATIVE_CHANNEL ignored daemon start while paused");
+                    return null;
+                }
                 int channel = selectedChannel();
                 Object[] args = chain.getArgs().toArray();
                 args[0] = new int[]{channel};
@@ -482,6 +529,9 @@ final class NativeNetworkLease {
                 IntentFilter filter = new IntentFilter();
                 filter.addAction("android.net.wifi.WIFI_AP_STATE_CHANGED");
                 filter.addAction(WifiManager.WIFI_STATE_CHANGED_ACTION);
+                // Android may delay these while Mosey is cached; the poll then notices the screen.
+                filter.addAction(Intent.ACTION_SCREEN_ON);
+                filter.addAction(Intent.ACTION_SCREEN_OFF);
                 context.registerReceiver(new BroadcastReceiver() {
                     @Override public void onReceive(Context ctx, Intent intent) {
                         if (intent == null) return;
@@ -502,6 +552,8 @@ final class NativeNetworkLease {
                                 try { reconcile(); }
                                 catch (Throwable failure) { Log.w(TAG, "NATIVE_LEASE Wi-Fi reconcile failed", failure); }
                             });
+                        } else {
+                            handler.post(NativeNetworkLease::reconcileSafely);
                         }
                     }
                 }, filter, Context.RECEIVER_EXPORTED);
@@ -542,7 +594,7 @@ final class NativeNetworkLease {
         requested = true;
         reconcile();
         long deadline = SystemClock.elapsedRealtime() + 6000;
-        while (enabled() && !realSessionReady()
+        while (enabled() && !screenHold && !realSessionReady()
                 && SystemClock.elapsedRealtime() < deadline) {
             try { Thread.sleep(100); }
             catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); break; }
@@ -575,11 +627,14 @@ final class NativeNetworkLease {
         if (!requested) return;
         if (!enabled()) {
             releaseDaemonLocked("disabled");
+            screenHold = false;
+            endScreenPauseLocked("disabled");
             requested = false;
             wifiOffYielded = false;
             return;
         }
         wifiOffYielded = false;
+        if (pauseForScreenLocked()) return;
         try {
             NetworkInterface network = NetworkInterface.getByName("mosey0");
             if (client != null && network != null && network.isUp()) {
@@ -608,6 +663,7 @@ final class NativeNetworkLease {
                     return;
                 }
                 pendingChannel = 0;
+                endScreenPauseLocked("interface up");
                 try { NativeNetworkRegistration.reconcile(network); }
                 catch (Throwable failure) { Log.w(TAG, "NATIVE_NETWORK registration failed; keeping native lease", failure); }
                 return;
@@ -641,6 +697,7 @@ final class NativeNetworkLease {
             if (started != null) {
                 try { NativeNetworkRegistration.reconcile(started); }
                 catch (Throwable failure) { Log.w(TAG, "NATIVE_NETWORK initial registration failed", failure); }
+                endScreenPauseLocked("started");
             }
         } catch (Throwable failure) {
             client = null;

@@ -119,6 +119,16 @@ AirDrop 的 AWDL 信道与手机自己的 Wi-Fi / 热点互相影响，本模块
 
 > 🇮🇹 I file oltre 5 MB inviati dal telefono usano il canale veloce senza scollegare il Wi-Fi. Durante l'invio Internet sul telefono quasi si ferma. In ricezione conviene ancora spegnere il Wi-Fi.
 
+### 熄屏时暂停 AirDrop
+
+只要 AWDL 会话存在，MTK 的 `mosey_server` 就会持续占用约半个 CPU 核心（PME110 实测，熄屏且无传输时为 52%）。默认在熄屏 2 分钟后停止会话，亮屏后自动恢复，可在 WebUI 的「通用」中关闭。
+
+- 熄屏暂停期间，Apple 设备看不到手机；亮屏后需要几秒才会重新出现。
+- 传输进行中不会暂停，传输结束后重新计时。
+- 分享入口仅选择 Quick Share 时不适用。
+
+> 🇮🇹 Il motore radio di MediaTek tiene occupato circa mezzo core finché AirDrop è attivo. Dopo 2 minuti a schermo spento la sessione si ferma e riparte alla riaccensione dello schermo. Si disattiva dalla WebUI, in «Generali».
+
 ### 为什么 2.4GHz Ch 6 会慢
 
 MTK Wonder 在 Ch 6 上的物理速率并不低（HT20 2SS MCS11，约 78 Mbps）。慢的原因是 Mac 一侧：Mac 自己连着 5GHz Wi-Fi 时，只给 AWDL 的 Ch 6 分配 16 个时隙中的 1~3 个，而且时隙零散，导致 TCP 重传和长时间等待。这不是手机端能单独修好的。
