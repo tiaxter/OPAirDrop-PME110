@@ -44,6 +44,7 @@ final class NativeNetworkLease {
             () -> BridgeMessenger.execute(ProviderApi::pulseDiscoveryAfterChannelStart);
     private static volatile int activeChannel;
     private static volatile long lastDaemonStartAt;
+    private static volatile String lastCountry = "";
 
     private static boolean moseyInterfaceUp() {
         try {
@@ -69,7 +70,7 @@ final class NativeNetworkLease {
         try {
             if (!realSessionReady() || !isSoftApActive()) return false;
             int ch = activeChannel != 0 ? activeChannel : selectedChannel();
-            return isSoftAp5GhzActive() ? ch == 6 : ch == 149;
+            return isSoftAp5GhzActive() ? ch == 6 : ch == fastChannel();
         } catch (Throwable failure) { return false; }
     }
 
@@ -205,10 +206,11 @@ final class NativeNetworkLease {
         if (explicit != 0) return explicit;
         boolean softAp5g = isSoftAp5GhzActive();
         if (softAp5g) return 6;
-        // Wi-Fi OFF or disconnect5g mode frees the 5 GHz radio for fast Ch 149.
-        if (!isWifiEnabled() || isDisconnect5gMode()) return 149;
+        // Wi-Fi OFF or disconnect5g mode frees the 5 GHz radio for the fast channel of this country.
+        int fast = fastChannel();
+        if (!isWifiEnabled() || isDisconnect5gMode()) return fast;
         return DiscoveryChannels.resolveChannel(
-                connectedWifiFrequency(), false, activeChannel);
+                connectedWifiFrequency(), false, activeChannel, fast);
     }
 
     static String diagnostics() {
@@ -689,18 +691,28 @@ final class NativeNetworkLease {
         }
     }
 
-    private static String deviceCountry(android.content.Context context) {
-        String network = null, sim = null, wifi = null;
+    private static String deviceCountry(Context context) {
+        String wifi = null;
+        try { wifi = (String) WifiManager.class.getMethod("getCountryCode").invoke(wifiManager()); }
+        catch (Throwable unavailable) { /* Hidden API; optional. */ }
+        return WifiCountry.select(locationCountry(context), wifi);
+    }
+
+    /**
+     * Country of the mobile network or SIM, or empty. The Wi-Fi driver is not used: without
+     * either it reports a factory default. The last known value survives a missing network.
+     */
+    private static String locationCountry(Context context) {
         try {
             var telephony = context.getSystemService(android.telephony.TelephonyManager.class);
-            network = telephony.getNetworkCountryIso();
-            sim = telephony.getSimCountryIso();
-        } catch (Throwable unavailable) { /* Tablets and airplane mode have no network country. */ }
-        try {
-            var manager = context.getSystemService(android.net.wifi.WifiManager.class);
-            wifi = (String) manager.getClass().getMethod("getCountryCode").invoke(manager);
-        } catch (Throwable unavailable) { /* Hidden API; optional. */ }
-        return WifiCountry.select(network, sim, wifi);
+            String country = WifiCountry.known(telephony.getNetworkCountryIso(), telephony.getSimCountryIso());
+            if (!country.isEmpty()) lastCountry = country;
+        } catch (Throwable unavailable) { /* No telephony, or it is restarting. */ }
+        return lastCountry;
+    }
+
+    private static int fastChannel() {
+        return DiscoveryChannels.fastChannel(locationCountry(HostContext.get()));
     }
 
     private static void updateCountry(Object active, boolean legacy, String country) {

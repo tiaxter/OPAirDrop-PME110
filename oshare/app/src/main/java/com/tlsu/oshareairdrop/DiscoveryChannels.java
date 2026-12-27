@@ -6,7 +6,13 @@ import java.util.List;
 /** Keep AWDL on the opposite band from active Wi-Fi STA and 5/6 GHz SoftAP. */
 public final class DiscoveryChannels {
     private static final int CHANNEL_24_GHZ = 6;
-    private static final int CHANNEL_5_GHZ = 149;
+    private static final int CHANNEL_5_GHZ_HIGH = 149;
+    private static final int CHANNEL_5_GHZ_LOW = 44;
+    // Countries where Apple devices meet on 44; from the defaults of Mosey 90343 (flag 45718707).
+    private static final java.util.Set<String> LOW_COUNTRIES = java.util.Set.of(
+            "AT", "BE", "BG", "CH", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GB", "GR", "HR", "HU",
+            "IE", "IL", "IT", "LT", "LU", "LV", "MT", "NL", "NO", "PL", "PS", "PT", "RO", "RS", "RU",
+            "SE", "SI", "SK", "TR", "ZA");
 
     // Protobuf scalar last-occurrence-wins suffix forcing MTK-safe A-MSDU settings:
     // field 3 (daemon_amsdu) = 0 (false), field 7 (maxAmsduSizeMode) = 0 (ReceiverCapability).
@@ -15,41 +21,41 @@ public final class DiscoveryChannels {
 
     private DiscoveryChannels() {}
 
-    public static int channelForFrequency(int staMhz) {
-        if (is24Ghz(staMhz)) return CHANNEL_5_GHZ;
-        if (is5GhzOr6Ghz(staMhz)) return CHANNEL_24_GHZ;
-        return CHANNEL_5_GHZ;
+    /** 5 GHz AWDL channel for a country, or 6 where none can be used safely. */
+    public static int fastChannel(String country) {
+        // Unknown country: every Apple device also visits 6, but only one of 44 and 149.
+        if (country == null || country.isEmpty()) return CHANNEL_24_GHZ;
+        // Japan forbids 149 and allows 44 only indoors, which the phone cannot establish.
+        if (country.equals("JP")) return CHANNEL_24_GHZ;
+        return LOW_COUNTRIES.contains(country) ? CHANNEL_5_GHZ_LOW : CHANNEL_5_GHZ_HIGH;
     }
 
-    public static int resolveChannel(int staMhz, int activeChannel) {
-        return resolveChannel(staMhz, false, activeChannel);
+    public static boolean supported(int channel) {
+        return channel == CHANNEL_24_GHZ || channel == CHANNEL_5_GHZ_LOW || channel == CHANNEL_5_GHZ_HIGH;
     }
 
-    public static int resolveChannel(int staMhz, boolean softAp5Ghz, int activeChannel) {
+    public static int channelForFrequency(int staMhz, int fast) {
+        return is5GhzOr6Ghz(staMhz) ? CHANNEL_24_GHZ : fast;
+    }
+
+    public static int resolveChannel(int staMhz, boolean softAp5Ghz, int activeChannel, int fast) {
         // Protect 5/6 GHz SoftAP visibility above all else: keep AWDL on 2.4 GHz Ch 6.
         if (softAp5Ghz) return CHANNEL_24_GHZ;
-        if (supportedBand(staMhz)) return channelForFrequency(staMhz);
-        if (activeChannel == CHANNEL_24_GHZ || activeChannel == CHANNEL_5_GHZ) {
+        if (supportedBand(staMhz)) return channelForFrequency(staMhz, fast);
+        if (activeChannel == CHANNEL_24_GHZ || activeChannel == fast) {
             return activeChannel;
         }
-        return channelForFrequency(staMhz);
-    }
-
-    public static List<?> select(String policy, int staMhz, boolean connected, List<?> requested) {
-        return select(policy, staMhz, connected, requested, 0);
+        return fast;
     }
 
     public static List<?> select(String policy, int staMhz, boolean connected,
-            List<?> requested, int channelOverride) {
+            List<?> requested, int channel) {
         boolean owned = ("same149".equals(policy) && staMhz == 5745)
                 || ("cross5g".equals(policy) && staMhz == 5200)
                 || ("auto".equals(policy) && supportedBand(staMhz));
         if (!owned || !connected || requested == null || requested.isEmpty()) return requested;
-        if (channelOverride == CHANNEL_24_GHZ || channelOverride == CHANNEL_5_GHZ) {
-            return List.of(channelOverride);
-        }
-        if ("same149".equals(policy)) return List.of(CHANNEL_5_GHZ);
-        return List.of(channelForFrequency(staMhz));
+        if (supported(channel)) return List.of(channel);
+        return "same149".equals(policy) ? List.of(CHANNEL_5_GHZ_HIGH) : requested;
     }
 
     /**

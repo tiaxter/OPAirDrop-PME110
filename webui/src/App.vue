@@ -21,13 +21,13 @@ const shareModeOptions:{value:ShareMode;title:string;summary:string}[]=[
 ];
 const wifi5gModeNames:Record<Wifi5gMode,string>={coexist:'保持 5GHz Wi-Fi 连接',disconnect5g:'传输期间暂停 5GHz Wi-Fi'};
 const wifi5gModeOptions:{value:Wifi5gMode;title:string;summary:string}[]=[
- {value:'coexist',title:'保持 5GHz Wi-Fi 连接',summary:'手机始终保持 5GHz Wi-Fi 连接，AirDrop 改走 2.4GHz Ch 6，速度较慢（约 0.3~1 MB/s）；连 2.4GHz Wi-Fi 时仍走 5GHz Ch 149'},
- {value:'disconnect5g',title:'传输期间暂停 5GHz Wi-Fi（默认）',summary:'手机连着 5GHz Wi-Fi 时，暂停手机自己连接路由器的 5GHz Wi-Fi，让 AirDrop 使用高速 5GHz Ch 149（约 5~10+ MB/s）。仅影响手机作为客户端连路由器，不影响手机热点及已连接的设备；开启 5GHz 热点或切回「保持」时自动恢复 Wi-Fi'},
+ {value:'coexist',title:'保持 5GHz Wi-Fi 连接',summary:'手机始终保持 5GHz Wi-Fi 连接，AirDrop 改走 2.4GHz Ch 6，速度较慢（约 0.3~1 MB/s）；连 2.4GHz Wi-Fi 时仍走 5GHz（Ch 149 或 44，取决于国家/地区）'},
+ {value:'disconnect5g',title:'传输期间暂停 5GHz Wi-Fi（默认）',summary:'手机连着 5GHz Wi-Fi 时，暂停手机自己连接路由器的 5GHz Wi-Fi，让 AirDrop 使用高速 5GHz（Ch 149 或 44，取决于国家/地区；约 5~10+ MB/s）。仅影响手机作为客户端连路由器，不影响手机热点及已连接的设备；开启 5GHz 热点或切回「保持」时自动恢复 Wi-Fi'},
 ];
 const currentWifi5gMode=computed<Wifi5gMode>(()=>state.value?.wifi5g_mode==='coexist'?'coexist':'disconnect5g');
 const channelLabel=computed(()=>{
  const ch=state.value?.channel;
- if(ch==='149')return '5GHz Ch 149（高速）';
+ if(ch==='149'||ch==='44')return `5GHz Ch ${ch}（高速）`;
  if(ch==='6')return '2.4GHz Ch 6（共存）';
  return ch?`Ch ${ch}`:'待机';
 });
@@ -139,7 +139,7 @@ async function exportLogs(summary=false){
 function editName(){if(!state.value||busy.value)return;nameDraft.value=state.value.airdrop_name_custom;settingsView.value='name';}
 function editDirectory(){if(!state.value||busy.value)return;directoryDraft.value=state.value.receive_directory;settingsView.value='directory';}
 async function changeShareMode(mode:ShareMode){if(busy.value||!state.value||mode===state.value.share_mode)return;busy.value=true;statusEpoch++;error.value='';try{acceptStatus(await API.saveShareMode(mode));showSnackbar({message:state.value!.share_mode===state.value!.share_mode_active?'分享入口已切换':'已保存，正在等待当前任务结束后切换'});}catch(e){error.value=e instanceof Error?e.message:String(e);showSnackbar({message:error.value});}finally{busy.value=false;}}
-async function changeWifi5gMode(mode:Wifi5gMode){if(busy.value||!state.value||mode===currentWifi5gMode.value)return;busy.value=true;statusEpoch++;error.value='';try{acceptStatus(await API.saveWifi5gMode(mode));showSnackbar({message:mode==='disconnect5g'?'已切换为「传输期间暂停 5GHz Wi-Fi」：连 5GHz Wi-Fi 时自动暂停并走 Ch 149':'已切换为「保持 5GHz Wi-Fi 连接」，正在恢复 Wi-Fi 连接'});}catch(e){error.value=e instanceof Error?e.message:String(e);showSnackbar({message:error.value});}finally{busy.value=false;}}
+async function changeWifi5gMode(mode:Wifi5gMode){if(busy.value||!state.value||mode===currentWifi5gMode.value)return;busy.value=true;statusEpoch++;error.value='';try{acceptStatus(await API.saveWifi5gMode(mode));showSnackbar({message:mode==='disconnect5g'?'已切换为「传输期间暂停 5GHz Wi-Fi」：连 5GHz Wi-Fi 时自动暂停并走 5GHz':'已切换为「保持 5GHz Wi-Fi 连接」，正在恢复 Wi-Fi 连接'});}catch(e){error.value=e instanceof Error?e.message:String(e);showSnackbar({message:error.value});}finally{busy.value=false;}}
 async function saveDirectory(reset=false){if(busy.value||!state.value)return;busy.value=true;statusEpoch++;error.value='';try{acceptStatus(await API.saveDirectory(reset?'':directoryDraft.value));directoryDraft.value=state.value!.receive_directory;showSnackbar({message:reset?'已恢复默认保存位置':'保存位置已更新，下一次保存时生效'});}catch(e){error.value=e instanceof Error?e.message:String(e);showSnackbar({message:error.value});}finally{busy.value=false;}}
 async function saveName(reset=false){if(busy.value||!state.value)return;busy.value=true;statusEpoch++;error.value='';try{acceptStatus(await API.saveName(reset?'':nameDraft.value));nameDraft.value=state.value!.airdrop_name_custom;showSnackbar({message:reset?'已恢复默认名称':'名称已保存'});}catch(e){error.value=e instanceof Error?e.message:String(e);showSnackbar({message:error.value});}finally{busy.value=false;}}
 function openLogs(){settingsView.value='logs';readLogs();}

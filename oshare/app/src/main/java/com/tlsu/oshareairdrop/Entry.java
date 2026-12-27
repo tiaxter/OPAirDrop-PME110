@@ -220,7 +220,7 @@ public final class Entry extends XposedModule {
                 java.util.List<?> requested = (java.util.List<?>) chain.getArg(0);
                 int override = NativeNetworkLease.selectedChannel();
                 if (policy.isEmpty() && NativeNetworkLease.ownsSession()
-                        && (override == 6 || override == 149)) {
+                        && DiscoveryChannels.supported(override)) {
                     policy = "auto";
                 }
                 android.net.wifi.WifiManager wifi = (android.net.wifi.WifiManager)

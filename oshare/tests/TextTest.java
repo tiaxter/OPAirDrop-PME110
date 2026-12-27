@@ -38,6 +38,7 @@ public final class TextTest {
         check(WifiCountry.select("", " it ", "US").equals("IT"), "SIM country second");
         check(WifiCountry.select(null, "", "us").equals("US"), "driver country third");
         check(WifiCountry.select("00", "XX", "ita", null).equals("CN"), "invalid codes");
+        check(WifiCountry.known("", "it").equals("IT") && WifiCountry.known(null, "00").isEmpty(), "unknown country");
         System.out.println("Text: " + Translations.TAGS.length + " languages and Wi-Fi country passed");
     }
 }

@@ -85,6 +85,11 @@ root 与模块加载条件的启动中生效。重新获取临时 root 属于你
 
 AirDrop 的 AWDL 信道与手机自己的 Wi-Fi / 热点互相影响，本模块按下表自动选择信道。**手机端实测，不是理论值。**
 
+> 5GHz 信道取决于所在国家/地区（移动网络，其次 SIM 卡）：下表的 Ch 149 适用于中国、美国等；意大利、多数欧盟国家、英国、俄罗斯、土耳其等 Apple 设备使用 **Ch 44**。
+> 日本或无法确定国家时使用 Ch 6。国家表取自 Mosey 90343 的默认配置。Ch 44 仅在意大利的一台设备上验证过。
+>
+> 🇮🇹 In Italia AirDrop usa a 5 GHz il canale 44, non il 149: il modulo sceglie da solo in base al paese.
+
 | 手机当前状态 | AWDL 信道 | 实测/预期速度 | 说明 |
 | --- | --- | --- | --- |
 | Wi-Fi 关闭，无热点 | 5GHz Ch 149 | 约 10 MB/s（手机→Mac 32 MiB 实测 10.3 MB/s，Mac→手机约 5 MB/s） | 关闭 Wi-Fi 也能用，模块会绕过 Mosey 对 Wi-Fi 开关的等待 |
