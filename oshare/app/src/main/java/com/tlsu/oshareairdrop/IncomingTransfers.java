@@ -33,8 +33,8 @@ public final class IncomingTransfers<T> {
         if (existing != null) return existing;
         // Mosey 60715 assigns monotonically increasing per-ASK IDs (cfm/cfl).
         // Retain a high-watermark even after UI history is evicted.
-        if (id <= highestId) throw new IllegalStateException("接收请求已过期");
-        if (busy()) throw new IllegalStateException("另一个接收任务尚未结束");
+        if (id <= highestId) throw new IllegalStateException("Richiesta di ricezione scaduta");
+        if (busy()) throw new IllegalStateException("Un'altra ricezione è ancora in corso");
         Task<T> task = new Task<>(id, generation + ":" + (++sequence), now, target);
         tasks.put(id, task);
         highestId = id;
@@ -53,13 +53,13 @@ public final class IncomingTransfers<T> {
     public synchronized Task<T> require(long id, String session) {
         Task<T> task = tasks.get(id);
         if (task == null || !task.session.equals(session) || task.terminal)
-            throw new IllegalStateException("接收请求已失效");
+            throw new IllegalStateException("Richiesta di ricezione non più valida");
         return task;
     }
 
     public synchronized Task<T> accept(long id, String session) {
         Task<T> task = require(id, session);
-        if (!"pending".equals(task.phase)) throw new IllegalStateException("接收请求已处理");
+        if (!"pending".equals(task.phase)) throw new IllegalStateException("Richiesta di ricezione già gestita");
         task.phase = "accepting";
         task.accepted = true;
         return task;
@@ -79,7 +79,7 @@ public final class IncomingTransfers<T> {
         } else if (finalFlag || isFailure(status)) {
             finish(task, status == 1008 ? "rejected" : status == 1009 || status == 1018
                     ? "cancelled" : status == 1010 ? "expired" : "failed",
-                    status == 1013 ? "本机存储空间不足，请清理空间后让对方重新发送" : "");
+                    status == 1013 ? "Spazio insufficiente su questo telefono, libera spazio e chiedi di ripetere l'invio" : "");
         } else if (status == 1017) {
             task.phase = "verifying";
         } else if (status != 1002) {

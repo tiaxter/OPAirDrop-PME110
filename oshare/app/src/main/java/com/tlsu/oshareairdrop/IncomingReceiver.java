@@ -79,7 +79,7 @@ final class IncomingReceiver {
         } catch (Throwable failure) {
             Log.e(Entry.TAG, "incoming callback failed", failure);
             if (task != null && !task.terminal) {
-                cleanup(task, "b", "failed", "无法处理接收更新：" + failure.getMessage());
+                cleanup(task, "b", "failed", "Impossibile elaborare l'aggiornamento di ricezione: " + failure.getMessage());
             }
         }
     }
@@ -87,9 +87,9 @@ final class IncomingReceiver {
     static void action(String action, long id, String session) {
         IncomingTransfers.Task<Object> task = TASKS.require(id, session);
         if ("accept".equals(action)) {
-            if (!ReceiveController.acceptingExisting()) throw new IllegalStateException("接收已关闭或界面已断开");
+            if (!ReceiveController.acceptingExisting()) throw new IllegalStateException("Ricezione disattivata o interfaccia disconnessa");
             if (SystemClock.elapsedRealtime() - task.created > 60_000)
-                throw new IllegalStateException("接收邀请已超时");
+                throw new IllegalStateException("Tempo scaduto per la richiesta di ricezione");
             TASKS.accept(id, session);
             try { ProviderApi.receiveAction("a", task.target); }
             catch (RuntimeException failure) {
@@ -97,11 +97,11 @@ final class IncomingReceiver {
             }
             emit(task);
         } else if ("deny".equals(action)) {
-            if (!"pending".equals(task.phase)) throw new IllegalStateException("任务已接受，请使用取消");
-            cleanup(task, "c", "rejected", "已拒绝接收");
+            if (!"pending".equals(task.phase)) throw new IllegalStateException("Trasferimento già accettato, usa Annulla");
+            cleanup(task, "c", "rejected", "Ricezione rifiutata");
         } else {
-            if ("publishing".equals(task.phase)) throw new IllegalStateException("文件正在保存，请等待完成");
-            cleanup(task, "b", "cancelled", "已取消接收");
+            if ("publishing".equals(task.phase)) throw new IllegalStateException("Salvataggio dei file in corso, attendi il completamento");
+            cleanup(task, "b", "cancelled", "Ricezione annullata");
         }
     }
 
@@ -118,10 +118,10 @@ final class IncomingReceiver {
                 if (output != null) {
                     RETRYABLE.remove(task.session);
                     PUBLISHED.put(task.session, output);
-                    TASKS.finish(task, "complete", "文件已保存");
+                    TASKS.finish(task, "complete", "File salvati");
                 } else {
                     RETRYABLE.add(task.session);
-                    TASKS.finish(task, "failed", "文件已收到，但保存失败：" + failure.getMessage());
+                    TASKS.finish(task, "failed", "File ricevuti, ma salvataggio non riuscito: " + failure.getMessage());
                 }
                 emit(task);
             });
@@ -132,7 +132,7 @@ final class IncomingReceiver {
         IncomingTransfers.Task<Object> task = TASKS.current(id);
         if (task == null || !task.session.equals(session) || !task.terminal
                 || !RETRYABLE.contains(session) || task.status != 1006 || !"failed".equals(task.phase) || TASKS.busy())
-            throw new IllegalStateException("无法重试此接收任务");
+            throw new IllegalStateException("Impossibile riprovare questa ricezione");
         task.terminal = false; task.phase = "publishing"; task.message = "";
         emit(task); publish(task);
     }
@@ -170,7 +170,7 @@ final class IncomingReceiver {
             if (CLEANUP.containsKey(task.session)) { advanceCleanup(task); continue; }
             if (task.terminal || !"pending".equals(task.phase)) continue;
             if (admit && now - task.created < 60_000) continue;
-            cleanup(task, "c", admit ? "expired" : "rejected", admit ? "接收邀请已超时" : "接收已关闭");
+            cleanup(task, "c", admit ? "expired" : "rejected", admit ? "Tempo scaduto per la richiesta di ricezione" : "Ricezione disattivata");
         }
     }
 

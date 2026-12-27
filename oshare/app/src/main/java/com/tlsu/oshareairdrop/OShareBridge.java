@@ -217,7 +217,7 @@ public final class OShareBridge {
 
     private static void syncSession() {
         boolean enabled = ShareModeRuntime.current().usesOShare() && !ShareModeRuntime.switching();
-        if (!enabled) failPending("分享入口正在切换，请重新发送");
+        if (!enabled) failPending("La modalità di condivisione sta cambiando, ripeti l'invio");
         if (server != null && server.getBinder().isBinderAlive()) {
             boolean wanted = enabled && (uiWanted() || !PENDING.isEmpty());
             if (discoveryRequested != wanted) try {
@@ -286,9 +286,9 @@ public final class OShareBridge {
             MAIN.postDelayed(() -> checkConnection(generation, 0), 500);
         } catch (Throwable failure) {
             connecting = false;
-            failPending("AirDrop 服务启动失败");
+            failPending("Avvio del servizio AirDrop non riuscito");
             Log.e(TAG, "OShare boot failed", failure);
-            toast("AirDrop 服务启动失败，请查看桥接日志");
+            toast("Avvio del servizio AirDrop non riuscito, controlla il log del ponte");
         }
     }
 
@@ -297,7 +297,7 @@ public final class OShareBridge {
         if (check == 10) {
             connecting = false;
             Log.w(TAG, "Bridge timeout generation=" + generation + " attached=" + bridgeAttached);
-            failPending("AirDrop 服务尚未就绪，请重新发送");
+            failPending("Il servizio AirDrop non è ancora pronto, ripeti l'invio");
             return;
         }
         try { BridgeMessenger.connect(HostContext.get(), CLIENT); }
@@ -313,13 +313,13 @@ public final class OShareBridge {
         connecting = false;
         bridgeAttached = false;
         boolean interrupted = !ACTIVE.isEmpty();
-        failPending("AirDrop 服务连接中断，请重新发送");
+        failPending("Connessione al servizio AirDrop interrotta, ripeti l'invio");
         discoveryRequested = false;
         OShareSendPresentation.disconnected();
         DEVICES.clear(); ONLINE.clear(); ACTIVE.clear(); PHASES.clear(); STARTED.clear();
         NAMES.clear(); IDENTITY.clear();
         try { refresh(); } catch (Throwable failure) { Log.w(TAG, "disconnect refresh failed", failure); }
-        if (interrupted) toast("AirDrop 服务连接中断，请重新发送文件");
+        if (interrupted) toast("Connessione al servizio AirDrop interrotta, invia di nuovo i file");
         MAIN.post(OShareBridge::syncSession);
     }
 
@@ -372,7 +372,7 @@ public final class OShareBridge {
                 for (PendingShares.Entry<SendRequest> pending : PENDING.snapshot()) {
                     if (!pending.value.session.equals(event.optString("session")) || pending.value.leaseServer != server) continue;
                     if (event.optBoolean("ok")) { pending.value.leaseReady = true; preparePending(); }
-                    else cancelPending(pending.key, "AirDrop 服务暂时无法准备发送，请重试");
+                    else cancelPending(pending.key, "Il servizio AirDrop non può preparare l'invio in questo momento, riprova");
                     break;
                 }
                 return true;
@@ -398,7 +398,7 @@ public final class OShareBridge {
                 Object device = DEVICES.get(key);
                 if (device == null) device = symbols.deviceConstructor.newInstance();
                 Context host = HostContext.get();
-                NAMES.put(key, event.optString("name", "Apple 设备"));
+                NAMES.put(key, event.optString("name", "Dispositivo Apple"));
                 OShareAppearance.apply(host, device, event, symbols);
                 Entry.instance.log(Log.INFO, TAG, "discovered icon peer=" + key + " shareTargetType=" + event.optInt("type"));
                 symbols.invoke("device.setName", device, event.optString("name", "Apple device"));
@@ -423,12 +423,12 @@ public final class OShareBridge {
                 refresh();
             } else if ("target_lost".equals(type)) {
                 ONLINE.remove(key);
-                cancelPending(key, "AirDrop 设备已离线");
+                cancelPending(key, "Il dispositivo AirDrop non è più raggiungibile");
                 if (!ACTIVE.contains(key)) { DEVICES.remove(key); NAMES.remove(key); IDENTITY.remove(key); }
                 refresh();
             } else if ("send_requested".equals(type)) {
                 // Submission is not confirmation that the receiver is displaying an invitation.
-                PHASES.put(key, "正在连接对方");
+                PHASES.put(key, "Connessione al destinatario");
                 refresh();
             } else if ("transfer".equals(type)) {
                 boolean terminal = OutgoingTransfers.isTerminal(event.optInt("status"), event.optBoolean("terminal"));
@@ -454,7 +454,7 @@ public final class OShareBridge {
                 String errorMessage = event.optString("message");
                 Entry.instance.log(Log.ERROR, TAG, "AirDrop command error: " + errorMessage);
                 boolean staleTarget = errorMessage.contains("send returned 13");
-                toast(staleTarget ? "设备状态已过期，请稍后重试" : "AirDrop: " + errorMessage);
+                toast(staleTarget ? "Lo stato del dispositivo non è più valido, riprova più tardi" : "AirDrop: " + errorMessage);
                 Object device = DEVICES.get(key);
                 if ("busy".equals(event.optString("code"))) {
                     ACTIVE.add(key);
@@ -503,12 +503,12 @@ public final class OShareBridge {
 
     private static void send(Intent intent, String key) {
         if (!ShareModeRuntime.current().usesOShare() || ShareModeRuntime.switching()) {
-            toast("分享入口正在切换，请稍后重试"); return;
+            toast("La modalità di condivisione sta cambiando, riprova più tardi"); return;
         }
         for (PendingShares.Entry<SendRequest> pending : PENDING.snapshot()) if (pending.key.equals(key)) {
             if (now() - pending.value.started < AirDropPresentation.CLICK_DEBOUNCE_MS) return;
             cancelPending(key, null);
-            toast("已取消准备发送"); return;
+            toast("Preparazione dell'invio annullata"); return;
         }
         if (ACTIVE.contains(key)) {
             Long started = STARTED.get(key);
@@ -519,25 +519,25 @@ public final class OShareBridge {
                 Object device = DEVICES.get(key);
                 if (device != null) { state(device, "CANCEL_WAIT"); refresh(); }
             } catch (Exception failure) { Log.w(TAG, "Cancel UI update failed", failure); }
-            toast("正在取消当前 AirDrop 任务"); return;
+            toast("Annullamento del trasferimento AirDrop in corso"); return;
         }
         // A shortcut is not proof of current discovery. Never send a stale provider ID.
-        if (!ONLINE.contains(key) || !DEVICES.containsKey(key)) { toast("AirDrop 设备已离线，请等待重新发现"); return; }
+        if (!ONLINE.contains(key) || !DEVICES.containsKey(key)) { toast("Il dispositivo AirDrop non è più raggiungibile, attendi che venga rilevato di nuovo"); return; }
         Activity current = activity.get();
         Intent panel = isCurrentActivity(current) ? new Intent(current.getIntent())
                 .setClass(current, current.getClass())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP) : null;
-        SendRequest request = new SendRequest(new Intent(intent), panel, NAMES.getOrDefault(key, "Apple 设备"));
+        SendRequest request = new SendRequest(new Intent(intent), panel, NAMES.getOrDefault(key, "Dispositivo Apple"));
         PendingShares.Entry<SendRequest> pending = PENDING.offer(key, request, now());
-        if (pending == null) { toast("准备发送的任务较多，请稍后重试"); return; }
-        PHASES.put(key, "正在准备发送");
+        if (pending == null) { toast("Troppi invii in preparazione, riprova più tardi"); return; }
+        PHASES.put(key, "Preparazione dell'invio");
         try { state(DEVICES.get(key), "TRANSIT_WAIT"); refresh(); }
         catch (Exception failure) { Log.w(TAG, "Prepare UI update failed", failure); }
         MAIN.postDelayed(() -> {
             if (!PENDING.current(pending, now()) && PENDING.remove(pending)) {
                 request.cancellation.cancel();
                 releasePreparation(request);
-                preparationFailed(key, "AirDrop 准备超时，请重新发送");
+                preparationFailed(key, "Tempo scaduto per la preparazione AirDrop, ripeti l'invio");
             }
         }, PendingShares.TIMEOUT_MS);
         syncSession();
@@ -545,7 +545,7 @@ public final class OShareBridge {
 
     private static void preparePending() {
         if (!ShareModeRuntime.current().usesOShare() || ShareModeRuntime.switching()) {
-            failPending("分享入口正在切换，请重新发送"); return;
+            failPending("La modalità di condivisione sta cambiando, ripeti l'invio"); return;
         }
         Messenger connected = server;
         if (connected == null || !connected.getBinder().isBinderAlive()) return;
@@ -556,7 +556,7 @@ public final class OShareBridge {
                     pending.value.leaseServer = connected;
                     pending.value.leaseRequested = true;
                     sendCommand(new JSONObject().put("cmd", "prepare_send").put("session", pending.value.session));
-                } catch (Exception failure) { cancelPending(pending.key, "AirDrop 准备请求失败，请重试"); }
+                } catch (Exception failure) { cancelPending(pending.key, "Richiesta di preparazione AirDrop non riuscita, riprova"); }
                 continue;
             }
             pending.preparing = true;
@@ -570,13 +570,13 @@ public final class OShareBridge {
                             if (PENDING.remove(pending)) {
                                 releasePreparation(pending.value);
                                 Log.w(TAG, "Share file preparation failed", failure);
-                                preparationFailed(pending.key, "AirDrop 文件准备失败: " + failure.getMessage());
+                                preparationFailed(pending.key, "Preparazione dei file AirDrop non riuscita: " + failure.getMessage());
                             }
                         });
                     }
                 });
             } catch (java.util.concurrent.RejectedExecutionException busy) {
-                cancelPending(pending.key, "文件准备繁忙，请稍后重试");
+                cancelPending(pending.key, "Preparazione dei file occupata, riprova più tardi");
             }
         }
     }
@@ -608,20 +608,20 @@ public final class OShareBridge {
         }
         CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
         if (uris.isEmpty() && (text == null || text.length() == 0))
-            throw new IllegalArgumentException("未选择文件或文字");
+            throw new IllegalArgumentException("Nessun file o testo selezionato");
         PreparedShare prepared = new PreparedShare();
         try {
             JSONArray values = new JSONArray();
             for (Uri uri : uris) {
                 request.cancellation.throwIfCanceled();
-                if (!"content".equals(uri.getScheme())) throw new IllegalArgumentException("分享文件需要 content URI");
+                if (!"content".equals(uri.getScheme())) throw new IllegalArgumentException("Per condividere un file serve un URI content");
                 String name = "shared-file";
                 try (Cursor cursor = context.getContentResolver().query(uri,
                         new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null, request.cancellation)) {
                     if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) name = cursor.getString(0);
                 }
                 ParcelFileDescriptor fd = context.getContentResolver().openFileDescriptor(uri, "r", request.cancellation);
-                if (fd == null) throw new IllegalArgumentException("文件无法打开");
+                if (fd == null) throw new IllegalArgumentException("Impossibile aprire il file");
                 prepared.files.add(fd);
                 values.put(new JSONObject().put("name", name));
             }
@@ -639,7 +639,7 @@ public final class OShareBridge {
             if (!PENDING.current(pending, now())) return;
             if (server != expected || !ONLINE.contains(pending.key) || !DEVICES.containsKey(pending.key)
                     || !ShareModeRuntime.current().usesOShare() || ShareModeRuntime.switching()) {
-                cancelPending(pending.key, "AirDrop 会话已改变，请重新发送"); return;
+                cancelPending(pending.key, "La sessione AirDrop è cambiata, ripeti l'invio"); return;
             }
             PENDING.remove(pending);
             SendRequest request = pending.value;
@@ -666,9 +666,9 @@ public final class OShareBridge {
                 ACTIVE.remove(pending.key); STARTED.remove(pending.key);
                 try { OShareSendPresentation.event(new JSONObject().put("ev", "error").put("session", pending.value.session)
                         .put("id", Long.parseLong(pending.key.substring(PREFIX.length())))
-                        .put("message", "发送失败")); } catch (Exception ignored) {}
+                        .put("message", "Invio non riuscito")); } catch (Exception ignored) {}
             }
-            preparationFailed(pending.key, "AirDrop 发送失败，请重新发送");
+            preparationFailed(pending.key, "Invio AirDrop non riuscito, riprova");
         } finally { prepared.close(); }
     }
 
@@ -722,7 +722,7 @@ public final class OShareBridge {
 
     private static void sendCommand(JSONObject request) throws Exception {
         Messenger connected = server;
-        if (connected == null) throw new IllegalStateException("AirDrop 尚未连接");
+        if (connected == null) throw new IllegalStateException("AirDrop non è ancora connesso");
         Bundle data = new Bundle(); data.putString(BridgeMessenger.EXTRA_JSON, request.toString());
         Message message = Message.obtain(null, BridgeMessenger.MSG_COMMAND); message.setData(data);
         message.replyTo = CLIENT;

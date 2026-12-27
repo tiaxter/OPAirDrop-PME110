@@ -774,7 +774,7 @@ public final class ProviderApi {
                     }
                     if (descriptor.canDetectErrors()) descriptor.checkError();
                     if (size > 0 && file.length() != size - offset)
-                        throw new java.io.IOException("文件大小已变化，请重新选择发送文件");
+                        throw new java.io.IOException("La dimensione del file è cambiata, seleziona di nuovo i file da inviare");
                     bytes = Math.addExact(bytes, file.length());
                 }
                 if (modern()) {

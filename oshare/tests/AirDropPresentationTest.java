@@ -5,7 +5,7 @@ public final class AirDropPresentationTest {
     static void expect(Kind actual, Kind expected) { if (actual != expected) throw new AssertionError(actual + " != " + expected); }
     public static void main(String[] args) {
         if (!"IDLE".equals(AirDropPresentation.DISCOVERED_STATE)) throw new AssertionError("discovery must not enter sending state");
-        if (!"等待对方接收".equals(AirDropPresentation.pendingLabel(1003))) throw new AssertionError("receiver confirmation label");
+        if (!"In attesa del destinatario".equals(AirDropPresentation.pendingLabel(1003))) throw new AssertionError("receiver confirmation label");
         if (AirDropPresentation.pendingLabel(1005) != null) throw new AssertionError("native transfer label must take over");
         expect(AirDropPresentation.preferKnown(Kind.PHONE, Kind.UNKNOWN), Kind.PHONE);
         expect(AirDropPresentation.preferKnown(Kind.PHONE, Kind.TABLET), Kind.TABLET);

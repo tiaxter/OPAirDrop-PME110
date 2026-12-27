@@ -26,10 +26,10 @@ final class ReceiveFiles {
         JSONArray files = new JSONArray();
         List<?> attachments = (List<?>) target.getClass().getMethod("d").invoke(target);
         if (attachments.isEmpty() || attachments.size() > 256)
-            throw new IllegalArgumentException("仅支持 1 至 256 个文件");
+            throw new IllegalArgumentException("Sono supportati da 1 a 256 file");
         for (Object attachment : attachments) {
             if (!attachment.getClass().getName().equals("com.google.android.gms.nearby.sharing.FileAttachment"))
-                throw new IllegalArgumentException("暂不支持文本、网址或文件夹接收");
+                throw new IllegalArgumentException("La ricezione di testo, link o cartelle non è ancora supportata");
             Object uri = field(attachment, "d");
             files.put(new JSONObject().put("attachmentId", ((Number) field(attachment, "g")).longValue()).put("name", safeName(String.valueOf(field(attachment, "a"))))
                     .put("size", -1).put("estimatedSize", ((Number) field(attachment, "c")).longValue())
@@ -47,7 +47,7 @@ final class ReceiveFiles {
 
     static File staging(Context context) throws Exception {
         File root = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), DIRECTORY);
-        if (!root.isDirectory() && !root.mkdirs()) throw new IllegalStateException("无法创建接收暂存目录");
+        if (!root.isDirectory() && !root.mkdirs()) throw new IllegalStateException("Impossibile creare la cartella temporanea di ricezione");
         return root.getCanonicalFile();
     }
 
@@ -89,7 +89,7 @@ final class ReceiveFiles {
                 values.put(MediaStore.MediaColumns.RELATIVE_PATH, directory);
                 values.put(MediaStore.MediaColumns.IS_PENDING, 1);
                 Uri destination = resolver.insert(collection, values);
-                if (destination == null) throw new IllegalStateException("无法创建保存文件");
+                if (destination == null) throw new IllegalStateException("Impossibile creare il file di destinazione");
                 created.add(destination);
                 long bytes = 0;
                 long expected;
@@ -97,11 +97,11 @@ final class ReceiveFiles {
                      OutputStream out = resolver.openOutputStream(destination, "w")) {
                     InputStream in = source.input;
                     expected = source.size;
-                    if (in == null || out == null) throw new IllegalStateException("无法读取已接收文件");
+                    if (in == null || out == null) throw new IllegalStateException("Impossibile leggere il file ricevuto");
                     if (expected > 0) {
                         long available = Environment.getExternalStorageDirectory().getUsableSpace();
                         if (available > 0 && expected > available) {
-                            throw new IllegalStateException("存储空间不足，请清理空间后重试保存");
+                            throw new IllegalStateException("Spazio insufficiente, libera spazio e riprova a salvare");
                         }
                     }
                     for (int count; (count = in.read(buffer)) != -1;) {
@@ -109,7 +109,7 @@ final class ReceiveFiles {
                         bytes = Math.addExact(bytes, count);
                     }
                 }
-                if (expected >= 0 && bytes != expected) throw new IllegalStateException("文件大小不一致：" + file.getString("name"));
+                if (expected >= 0 && bytes != expected) throw new IllegalStateException("Dimensione del file non corrispondente: " + file.getString("name"));
                 String name = file.getString("name");
                 try (android.database.Cursor row = resolver.query(destination, new String[]{
                         MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.RELATIVE_PATH}, null, null, null)) {
@@ -122,7 +122,7 @@ final class ReceiveFiles {
             for (Uri uri : created) {
                 ContentValues values = new ContentValues();
                 values.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                if (resolver.update(uri, values, null, null) != 1) throw new IllegalStateException("保存文件失败");
+                if (resolver.update(uri, values, null, null) != 1) throw new IllegalStateException("Salvataggio del file non riuscito");
                 context.grantUriPermission("com.coloros.oshare", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
             }
             cleanupStaging(context);
@@ -160,9 +160,9 @@ final class ReceiveFiles {
         if (uri != null && "content".equals(uri.getScheme())) {
             String authority = uri.getAuthority();
             if (!"media".equals(authority) && (authority == null || !authority.equals("com.google.android.mosey.fileprovider")))
-                throw new SecurityException("非接收文件来源");
+                throw new SecurityException("L'origine non è un file ricevuto");
             android.content.res.AssetFileDescriptor descriptor = context.getContentResolver().openAssetFileDescriptor(uri, "r");
-            if (descriptor == null) throw new IllegalStateException("接收文件无法读取");
+            if (descriptor == null) throw new IllegalStateException("Impossibile leggere il file ricevuto");
             try { return new Source(descriptor.createInputStream(), descriptor.getLength(), descriptor); }
             catch (Exception failure) { descriptor.close(); throw failure; }
         }
@@ -171,7 +171,7 @@ final class ReceiveFiles {
                 ? new File(uri.getPath()).getCanonicalFile()
                 : new File(root, safeName(file.getString("name"))).getCanonicalFile();
         if (!path.getPath().startsWith(root.getPath() + File.separator) || !path.isFile())
-            throw new SecurityException("接收文件不在暂存目录内");
+            throw new SecurityException("Il file ricevuto non si trova nella cartella temporanea");
         return new Source(new FileInputStream(path), path.length(), null);
     }
 }

@@ -9,9 +9,9 @@ public final class AirDropPresentation {
 
     public static String pendingLabel(int status) {
         switch (status) {
-            case 1001: return "正在连接对方";
-            case 1002: return "等待本机确认";
-            case 1003: return "等待对方接收";
+            case 1001: return "Connessione al destinatario";
+            case 1002: return "Conferma su questo telefono";
+            case 1003: return "In attesa del destinatario";
             default: return null;
         }
     }

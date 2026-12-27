@@ -24,19 +24,19 @@ final class SendUiState {
     String label() {
         if (terminal) {
             switch (status) {
-                case 1006: return "发送完成";
-                case 1008: return "对方已拒绝";
-                case 1009: case 1018: return "已取消";
-                case 1010: return "发送超时";
-                case 1013: return "对方空间不足";
-                default: return "发送失败";
+                case 1006: return "Invio completato";
+                case 1008: return "Rifiutato dal destinatario";
+                case 1009: case 1018: return "Annullato";
+                case 1010: return "Tempo di invio scaduto";
+                case 1013: return "Spazio insufficiente sul destinatario";
+                default: return "Invio non riuscito";
             }
         }
-        if (cancelling) return "正在取消";
-        if (awaitingConfirmation) return "等待对方确认";
+        if (cancelling) return "Annullamento";
+        if (awaitingConfirmation) return "In attesa di conferma";
         String pending = AirDropPresentation.pendingLabel(status);
         if (pending != null) return pending;
-        return status == 1005 ? "正在发送 " + progress + "%" : "正在准备发送";
+        return status == 1005 ? "Invio in corso " + progress + "%" : "Preparazione dell'invio";
     }
     String capsule() { return status == 1005 && !terminal && !cancelling && !awaitingConfirmation ? progress + "%" : label(); }
 }

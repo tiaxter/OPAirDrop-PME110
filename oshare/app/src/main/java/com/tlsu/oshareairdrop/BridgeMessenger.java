@@ -239,7 +239,7 @@ public final class BridgeMessenger {
             if ((!ShareModeRuntime.current().usesOShare() || ShareModeRuntime.switching()) &&
                     (cmd.startsWith("send") || cmd.equals("prepare_send") || cmd.equals("discover_start") || cmd.equals("advertise_start")
                             || cmd.equals("set_download_dir") || cmd.equals("retry_publish")))
-                throw new IllegalStateException("AirDrop 分享入口正在切换或已停用 OShare");
+                throw new IllegalStateException("La modalità di condivisione AirDrop sta cambiando oppure OShare è disattivato");
             Log.i(TAG, "bridge command: " + cmd);
             switch (cmd) {
                 case "prepare_send":
