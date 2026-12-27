@@ -220,6 +220,15 @@ public final class ProviderApi {
         }
     }
 
+    static void discoveryEvent90343(String type, Object target) {
+        switch (type) {
+            case "target": onTargetFound(target); break;
+            case "target_lost": onTargetLost(target); break;
+            case "target_updated": targetUpdated(target); break;
+            default: break;
+        }
+    }
+
     static synchronized void rememberDiscoveryCallback90343(Object cb) {
         discoveryCallback = cb;
     }
@@ -428,12 +437,17 @@ public final class ProviderApi {
             Object options = newInstance("apz",
                     new Class<?>[]{int.class, boolean.class, boolean.class, String.class},
                     1, false, false, "OPAirShare");
-            if (discoveryCallback != null) {
-                code = invokeInt("p",
-                        new Class<?>[]{cls("ceq"), cls("apz")}, discoveryCallback, options);
-            } else {
-                code = invokeInt("j", new Class<?>[]{cls("apz")}, options);
+            // Updating options alone registers no listener: Mosey would find peers and
+            // drop them until Google Play services happens to start Quick Share.
+            // DiscoveryController attaches the relay to this request in the start hook.
+            if (discoveryCallback == null) {
+                Object request = newInstance("arx",
+                        new Class<?>[]{android.os.IBinder.class, cls("apz"), android.os.IBinder.class},
+                        null, options, null);
+                discoveryCallback = newInstance("ceq", new Class<?>[]{cls("aqs"), cls("arx")}, null, request);
             }
+            code = invokeInt("p",
+                    new Class<?>[]{cls("ceq"), cls("apz")}, discoveryCallback, options);
         } else {
             Object options = newInstance("apk",
                     new Class<?>[]{int.class, boolean.class, boolean.class, String.class},

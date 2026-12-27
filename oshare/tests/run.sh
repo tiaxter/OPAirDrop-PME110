@@ -51,3 +51,6 @@ javac -cp "$work" -d "$work" "$root/app/src/main/java/com/tlsu/oshareairdrop/Cho
     "$root/app/src/main/java/com/tlsu/oshareairdrop/PendingShares.java" \
     "$root/app/src/main/java/com/tlsu/oshareairdrop/OutgoingPreparations.java" "$root/tests/ChooserIntegrationTest.java"
 java -cp "$work" com.tlsu.oshareairdrop.ChooserIntegrationTest
+
+javac -d "$work" "$root/app/src/main/java/com/tlsu/oshareairdrop/DiscoveryRelay.java" "$root/tests/DiscoveryRelayTest.java"
+java -cp "$work" com.tlsu.oshareairdrop.DiscoveryRelayTest

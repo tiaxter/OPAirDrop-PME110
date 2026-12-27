@@ -22,16 +22,17 @@ final class DiscoveryController {
                 Class<?> controller = loader.loadClass("car");
                 Class<?> options = loader.loadClass("apz");
                 Class<?> callback = loader.loadClass("ceq");
-                Class<?> target = loader.loadClass("com.google.android.gms.nearby.sharing.ShareTarget");
+                Class<?> listener = loader.loadClass("arc");
+                Field params = callback.getDeclaredField("b"); params.setAccessible(true);
+                Field client = loader.loadClass("arx").getDeclaredField("a"); client.setAccessible(true);
                 Field mode = options.getDeclaredField("a"); mode.setAccessible(true);
-                hooks.add(module.hook(callback.getDeclaredMethod("b", target)).intercept(chain -> {
-                    Object found = chain.getArg(0);
-                    if (found != null) ProviderApi.targetFound(found);
-                    return chain.proceed();
-                }));
                 hooks.add(module.hook(controller.getDeclaredMethod("p", callback, options)).intercept(chain -> {
                     Object cb = chain.getArg(0);
-                    if (cb != null) ProviderApi.rememberDiscoveryCallback90343(cb);
+                    if (cb != null) {
+                        Object request = params.get(cb);
+                        client.set(request, DiscoveryRelay.wrap(listener, client.get(request), ProviderApi::discoveryEvent90343));
+                        ProviderApi.rememberDiscoveryCallback90343(cb);
+                    }
                     module.log(Log.INFO, Entry.TAG, "DISCOVERY_90343 start mode=" + mode.getInt(chain.getArg(1)));
                     return chain.proceed();
                 }));
