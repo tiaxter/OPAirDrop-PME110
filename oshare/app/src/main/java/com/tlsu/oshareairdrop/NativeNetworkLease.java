@@ -7,6 +7,8 @@ import android.content.IntentFilter;
 import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.wifi.SupplicantState;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
@@ -505,13 +507,35 @@ final class NativeNetworkLease {
                 }, filter, Context.RECEIVER_EXPORTED);
             }
         } catch (Throwable failure) { Log.w(TAG, "NATIVE_LEASE Wi-Fi/AP broadcast receiver unavailable", failure); }
+        watchWifiConnection(handler);
         handler.post(new Runnable() {
             @Override public void run() {
-                try { reconcile(); }
-                catch (Throwable failure) { Log.w(TAG, "NATIVE_LEASE reconciliation failed", failure); }
+                reconcileSafely();
                 handler.postDelayed(this, 2000);
             }
         });
+    }
+
+    /**
+     * React to Wi-Fi joining or leaving a network without waiting for the next poll. Broadcasts
+     * are not used because Android may delay them while Mosey is cached. The poll still covers
+     * roaming and a failed registration.
+     */
+    private static void watchWifiConnection(Handler handler) {
+        try {
+            NetworkRequest wifi = new NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build();
+            HostContext.get().getSystemService(ConnectivityManager.class).registerNetworkCallback(wifi,
+                    new ConnectivityManager.NetworkCallback() {
+                        @Override public void onAvailable(Network network) { reconcileSafely(); }
+                        @Override public void onLost(Network network) { reconcileSafely(); }
+                    }, handler);
+        } catch (Throwable failure) { Log.w(TAG, "NATIVE_LEASE Wi-Fi connection callback unavailable", failure); }
+    }
+
+    private static void reconcileSafely() {
+        try { reconcile(); }
+        catch (Throwable failure) { Log.w(TAG, "NATIVE_LEASE reconciliation failed", failure); }
     }
 
     static synchronized void request() {
@@ -571,6 +595,10 @@ final class NativeNetworkLease {
                         if (pendingChannel != desired) {
                             pendingChannel = desired;
                             pendingChannelSince = now;
+                            Handler handler = leaseHandler;
+                            if (handler != null) {
+                                handler.postDelayed(NativeNetworkLease::reconcileSafely, SWITCH_DEBOUNCE_MS);
+                            }
                             return;
                         }
                         if (now - pendingChannelSince < SWITCH_DEBOUNCE_MS) return;

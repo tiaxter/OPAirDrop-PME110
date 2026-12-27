@@ -13,6 +13,8 @@ LOG=$BASE/discovery-guard.log
 APP=com.google.android.mosey
 POLL_SEC=10
 POLL_AP_SEC=3
+# A cached app still works, so it is refreshed only every few polls.
+CACHED_RESTORE_POLLS=3
 
 owner_pid() {
     guard_pid=$(cat "$LOCK/pid" 2>/dev/null)
@@ -296,7 +298,8 @@ while [ "$(getprop debug.opairshare.nativenet)" = 1 ] && [ ! -e "$MODDIR/disable
         if [ $((reason_repeats % 30)) -eq 0 ]; then
             echo "$(date '+%F %T') restore reason=$reason app=$app_pid adj=$adj frozen=$frozen daemon=$server_pid repeats=$reason_repeats"
             restore_app
-        else
+        elif [ "$reason" != cached ] || [ "$server_pid" != "$last_server" ] ||
+            [ $((reason_repeats % CACHED_RESTORE_POLLS)) -eq 0 ]; then
             restore_app >/dev/null 2>&1
         fi
     fi
