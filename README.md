@@ -1,194 +1,227 @@
 # OPAirDrop PME110
 
-作者 / PME110 适配维护：**[weijuns](https://github.com/weijuns)**
+Author / PME110 adaptation maintainer: **[weijuns](https://github.com/weijuns)**
 
-为 OPPO PME110 / MT6993 整理的一体化 AirDrop 模块，连接系统互传与 Mac。
-本项目基于 **TimelessU / Weverses 的 [OPAirDrop](https://github.com/Weverses/OPAirDrop)**，
-保留上游 Git 历史、许可证及原作者声明。感谢原作者提供的桥接、收发界面和 WebUI。
+An integrated AirDrop module for the OPPO PME110 / MT6993, connecting the system sharing service with Mac.
+This project is based on **TimelessU / Weverses' [OPAirDrop](https://github.com/Weverses/OPAirDrop)**,
+preserving the upstream Git history, license, and original author notices. Thanks to the original author
+for the bridge, send/receive UI, and WebUI.
 
-## 一个互传模块
+## One sharing module
 
-KernelSU 中统一显示 **OPAirDrop PME110**，模块 ID 为 `opairshare_pme110`。
-它接管以下三个模块的互传相关功能：
+In KernelSU it is shown as **OPAirDrop PME110**, with module ID `opairshare_pme110`.
+It takes over the sharing-related functionality of the following three modules:
 
-| 旧模块 | 合并后的功能 |
+| Old module | Merged functionality |
 | --- | --- |
-| Unlock CN GMS (`com.fei_ke.unlockcngms`) | 国行 GMS feature 配置过滤 |
-| vivo Mosey PME110 (`mosey_pme110`) | 校验本机 Mosey 系统应用层、权限与 VINTF，适配已安装的 27391 / 60715 |
-| Mosey Stack PME110 (`mosey_stack_pme110`) | 原厂 MTK 服务、生命周期、设置及 WebUI |
+| Unlock CN GMS (`com.fei_ke.unlockcngms`) | Mainland China GMS feature configuration filtering |
+| vivo Mosey PME110 (`mosey_pme110`) | Validates the local Mosey system-app layer, permissions, and VINTF; supports installed 27391 / 60715 |
+| Mosey Stack PME110 (`mosey_stack_pme110`) | Stock MTK services, lifecycle, settings, and WebUI |
 
-同时随包管理 OShare / Mosey 的 LSPosed 桥接 APK、精确内核的 Wonder 绑定模块和发现保活脚本。
-桥接仍会在 LSPosed 列表显示，这是框架的工作方式，不需要另行下载维护。
-**Zygisk、LSPosed 和系统挂载工具仍是依赖，不属于这三个合并对象。**
+It also ships and manages the OShare / Mosey LSPosed bridge APK, the exact-kernel Wonder binding module,
+and the discovery keep-alive script. The bridge still appears in the LSPosed list; that is how the
+framework works, and it does not need to be downloaded or maintained separately.
+**Zygisk, LSPosed, and a system-mount tool are still dependencies and are not part of these three merged modules.**
 
-## 当前验证范围
+## Current validation scope
 
-- PME110、MT6993、Android 17。
-- **已支持 Mosey 版本**：`27391`、`60715`、`90343`（`v1.1.11+` 起内置版本校验与异常熔断，遇到未支持版本会自动停止守护进程并在 WebUI 首页报错）。
-- 新内核会话已确认服务注册、双向发现与真实传输；1 MiB 与 128 MiB 文件双向校验通过，手机 → Mac 的 128 MiB 实测约 12.27 MB/s（Ch 149）。
-- 60715 的本地 Binder 兼容由随包 `libmosey_local_service.so` 提供，27391 不加载该 shim。
-- **重新开机后的完整自动安装与长期稳定性仍需在具备持久 root 的设备上验证**，不能把当前运行会话成功等同于冷启动验收。
-- 测试版 WebUI 按相邻两次 mosey0 字节计数显示收发速率，含发现与协议流量。计数器重置或接口重建后重新采样，暂不记录文件传输历史。
+- PME110, MT6993, Android 17.
+- **Supported Mosey versions**: `27391`, `60715`, `90343` (`v1.1.11+` includes built-in version validation and an error circuit breaker; on an unsupported version it stops the daemon automatically and shows an error on the WebUI home page).
+- On the new kernel session, service registration, bidirectional discovery, and real transfers have been confirmed; 1 MiB and 128 MiB files passed bidirectional verification, with 128 MiB phone → Mac measured at about 12.27 MB/s (Ch 149).
+- Local Binder compatibility for 60715 is provided by the bundled `libmosey_local_service.so`; 27391 does not load this shim.
+- **Full automatic installation after a reboot and long-term stability still need validation on a device with persistent root**; success in the current running session is not equivalent to cold-boot acceptance.
+- The beta WebUI calculates the send/receive rate from the `mosey0` byte counters between two consecutive samples, including discovery and protocol traffic. After a counter reset or interface re-creation it resamples, and file transfer history is not recorded yet.
 
-### Mosey 与 Play 服务版本要求
+### Mosey and Play services version requirements
 
-| 组件 | 支持 / 要求版本 | 说明 |
+| Component | Supported / required version | Notes |
 | --- | --- | --- |
-| **Mosey `27391`** | `1.0.927074190` | 对应旧内核 `6.12.69-android16-6-g242e1a07f878-ab15865446-4k` |
-| **Mosey `60715`** | `1.0.980159239` | 对应新内核 `6.12.69-android16-6-gb1d12d482d76-ab16966461-4k`（兼容，早期完整包内置） |
-| **Mosey `60715` / `90343`** | 同上 / 见下 | 对应内核 `6.12.69-android16-6-g5fd39602326e-ab16372235-4k`（本分支新增；实机使用 `90343`，双向收发已确认） |
-| **Mosey `90343`** | `1.0.1019059359` | **当前完整包内置版本**（`v1.1.12+` 默认挂载锁定；`v1.1.11+` 起适配） |
-| **Google Play 服务（GMS）** | 无硬编码版本限制（实测 `26.49.34` / `264934035`） | 模块不锁定特定 GMS 版本号，仅依赖国行 GMS feature 解锁（已随包内置过滤配置）；系统底包实测为 `26.45.31` / `264531035`。真正影响兼容性的是上方 `com.google.android.mosey` 的 `versionCode`。 |
+| **Mosey `27391`** | `1.0.927074190` | Corresponds to old kernel `6.12.69-android16-6-g242e1a07f878-ab15865446-4k` |
+| **Mosey `60715`** | `1.0.980159239` | Corresponds to new kernel `6.12.69-android16-6-gb1d12d482d76-ab16966461-4k` (compatible; included in earlier full packages) |
+| **Mosey `60715` / `90343`** | Same as above / see below | Corresponds to kernel `6.12.69-android16-6-g5fd39602326e-ab16372235-4k` (new in this branch; real device uses `90343`, bidirectional send/receive confirmed) |
+| **Mosey `90343`** | `1.0.1019059359` | **Default bundled version in the current full package** (`v1.1.12+` mounts and locks it by default; supported since `v1.1.11+`) |
+| **Google Play services (GMS)** | No hardcoded version limit (tested with `26.49.34` / `264934035`) | The module does not pin a specific GMS version; it only relies on the Mainland China GMS feature unlock (filter configuration bundled). System base tested with `26.45.31` / `264531035`. Actual compatibility depends on the `versionCode` of `com.google.android.mosey` above. |
 
-> 完整包刷入时会自动将 Mosey 锁定为内置的 `90343`（若手机此前被 Play 商店自动升级到未支持版本，会先尝试执行 `pm uninstall-system-updates com.google.android.mosey` 回退再安装）。若运行期间 Play 商店再次升级到未支持版本，守护进程会自动停机并在 WebUI 显示错误，也可手动执行：
+> When the full package is flashed, Mosey is automatically locked to the bundled `90343` (if the phone was previously auto-updated by the Play Store to an unsupported version, it first tries `pm uninstall-system-updates com.google.android.mosey` to roll back before installing again). If the Play Store updates it to an unsupported version at runtime, the daemon stops automatically and shows an error in the WebUI; you can also run manually:
 > ```sh
 > pm uninstall-system-updates com.google.android.mosey
 > ```
 
-这是特定设备和已初始化 Mosey 环境的 **迁移版**，不是通用 MTK 模块或全新设备的一键安装器。
-它不包含 root 提权工具；临时 root 在重启后会消失，安装器不会重启设备。
+This is a **migration build** for a specific device and an initialized Mosey environment, not a universal
+MTK module or a one-click installer for a brand-new device. It does not include a root escalation tool;
+temporary root disappears after reboot, and the installer does not reboot the device.
 
-## 安装与升级
+## Installation and upgrades
 
-1. 确认已安装并启用 **Zygisk、LSPosed 与系统挂载元模块**（如 Hybrid Mount）。
-   > 完整发布包已内置经校验的 Mosey `90343` 全套分包与 MTK 原厂运行时，可直接全新安装。
-   > 若从上游版本切换，桥接 APK 使用不同签名，安装前须先卸载 `com.tlsu.oshareairdrop`。
-   > 不带厂商文件的 `-migration.zip` 仅用于已有 Mosey / MTK 运行时的设备迁移升级。
-2. 在 KernelSU 安装本项目的完整发布包 `OPAirDrop-PME110-v<版本>.zip`（例如 `OPAirDrop-PME110-v1.2.0.zip`）。
-3. 安装器会自动校验设备和内核、安装并锁定内置的 Mosey `90343`（若此前被 Play 商店自动升级到未支持版本，会先回退再安装），并准备权限白名单与 GMS 配置，自动授予 Mosey 所需的运行时权限（每次启动时重新确认）。
-4. 三个旧模块与桥接 APK 会备份到 `/data/adb/opairshare_pme110/backups/`，路径记录在 `latest-backup`。
-5. 完成后旧模块标记为停用并待移除，在下一次软重启/启动由 KernelSU 完成替换。
-   当前会话的挂载、原厂服务和已加载驱动继续保留，不会被安装器中断。
+1. Make sure **Zygisk, LSPosed, and a system-mount meta-module** (such as Hybrid Mount) are installed and enabled.
+   > The full release package bundles the verified Mosey `90343` splits and MTK stock runtime, so it can be installed directly on a fresh device.
+   > If switching from an upstream version, the bridge APK uses a different signature; uninstall `com.tlsu.oshareairdrop` before installing.
+   > The vendor-less `-migration.zip` is only for migration upgrades on devices that already have the Mosey / MTK runtime.
+2. Install this project's full release package `OPAirDrop-PME110-v<version>.zip` in KernelSU (for example `OPAirDrop-PME110-v1.2.0.zip`).
+3. The installer automatically validates the device and kernel, installs and locks the bundled Mosey `90343` (if it was previously auto-updated by the Play Store to an unsupported version, it rolls back before installing), prepares the permission allowlist and GMS configuration, and automatically grants Mosey the required runtime permissions (reconfirmed on every boot).
+4. The three old modules and the bridge APK are backed up to `/data/adb/opairshare_pme110/backups/`, with the path recorded in `latest-backup`.
+5. When finished, the old modules are marked as disabled and pending removal; KernelSU completes the replacement on the next soft reboot/boot.
+   The current session's mounts, stock services, and loaded drivers remain active and are not interrupted by the installer.
 
-首次安装会在刷入阶段直接预装随包的 OShare 桥接并写入 LSPosed 的 OShare、Mosey 两个作用域，只需重启/软重启一次即可加载生效；若安装阶段跳过或失败，开机后会自动重试。
+On first install, the flash stage directly preinstalls the bundled OShare bridge and writes both the
+OShare and Mosey scopes into LSPosed; only one reboot/soft reboot is needed to load it. If this is skipped
+or fails during installation, it is retried automatically after boot.
 
-**使用临时 root 时不要为这次安装立即重启。** 新模块的系统挂载和自动服务需要在后续具备
-root 与模块加载条件的启动中生效。重新获取临时 root 属于你的 root 环境，不由本项目处理。
-在新模块完成接管前，不能把安装成功等同于冷启动验证完成。
+**When using temporary root, do not reboot immediately for this installation.** The new module's system
+mounts and automatic services take effect on a later boot that has root and module-loading conditions.
+Re-acquiring temporary root is part of your root environment and is not handled by this project.
+Until the new module has taken over, installation success must not be treated as cold-boot validation.
 
-完整发布包携带经 SHA256 校验的 Mosey APK / splits、`mosey_server` 与 `libmosey_daemon_ffi.so`，
-无需预先安装上游包。厂商文件只从固定版本的上游 Release 获取，不随 Git 源码提交；
-源码构包时由 `tools/pme110/fetch_bundle.py` 下载校验到 `local-inputs/pme110-bundle/`。
-不带厂商文件的 `-migration.zip` 仍会从已有环境校验或导入，缺少输入时停止安装并保留旧模块。
+The full release package includes the SHA256-verified Mosey APK / splits, `mosey_server`, and
+`libmosey_daemon_ffi.so`; no upstream package needs to be installed beforehand. Vendor files are obtained
+only from a pinned upstream Release and are not committed to Git source; when building from source,
+`tools/pme110/fetch_bundle.py` downloads and verifies them into `local-inputs/pme110-bundle/`.
+The vendor-less `-migration.zip` still verifies or imports from the existing environment; if inputs are
+missing, installation stops and keeps the old module.
 
-若要取消尚未生效的迁移，先在管理器移除新模块，并恢复三个旧模块的启用状态、取消待移除。
-旧 Stack 的全局杀服务卸载脚本已改名为 `uninstall.sh.pre-unify`，原文件也完整保存在备份中。
-不要在当前收发时执行这个旧卸载脚本；它会误杀新的原厂服务。需要恢复时以备份为准，
-不要卸载活跃的 Wonder / WLAN 驱动。
+To cancel a migration that has not yet taken effect, first remove the new module in the manager, then
+re-enable the three old modules and cancel their pending removal.
+The old Stack's global kill-services uninstall script has been renamed to `uninstall.sh.pre-unify`, and the
+original file is also preserved in full in the backup. Do not run this old uninstall script while sending
+or receiving; it will kill the new stock services. When restoring, use the backup as the source of truth
+and do not unload the active Wonder / WLAN drivers.
 
-## 设置与关于
+## Settings and About
 
-从支持 KernelSU WebUI 的管理器打开模块，可查看服务、设置名称及接收位置、读取或导出日志。
+Open the module from a manager that supports KernelSU WebUI to view services, set the device name and
+receive location, and read or export logs.
 
-测试版需配套更新桥接 APK 和 WebUI。设置中的「跟随 OPPO 互传接收范围」默认关闭。开启后，仅当系统互传选择「所有人（10 分钟）」时，OShare 桥接才接收新的 Apple 邀请。切回联系人、关闭或无法读取范围时，待确认邀请会失效，进行中的传输可继续。Quick Share 独立接收由其自身设置管理。此策略仅管理桥接接收，底层服务仍按 PME110 原有策略运行。
+The beta requires updating both the bridge APK and the WebUI together. The "Follow OPPO Share receive scope"
+setting is off by default. When enabled, the OShare bridge only accepts new Apple invitations while system
+sharing is set to "Everyone (10 minutes)". When switching back to contacts, turning it off, or being unable
+to read the scope, pending invitations expire while transfers in progress continue. Quick Share's independent
+receiving is controlled by its own settings. This policy only governs bridge receiving; the underlying
+service still follows the original PME110 policy.
 
-接收邀请有完整大小估计时显示总量。暂存文件与正式副本可能同时占用空间，容量不足时提示清理。分享排障信息可选「导出脱敏摘要」，仅写入模块版本、模式和服务状态。原始日志保留独立导出入口。
-关于页显示 **作者：weijuns**，下面列出原作者致谢与来源。
-设置通过桥接实际读取的 `Settings.Global` 保存，不再使用早期原型的独立文本文件。
+When an incoming invitation has a complete size estimate, the total is shown. Staged files and final copies
+may occupy space simultaneously; if capacity is insufficient, a cleanup prompt is shown. When sharing
+troubleshooting information, you can choose "Export sanitized summary", which only writes the module version,
+mode, and service status. Raw logs keep a separate export entry.
+The About page shows **Author: weijuns**, followed by acknowledgements and sources for the original authors.
+Settings are stored in the `Settings.Global` actually read by the bridge, no longer in a separate text file
+from the early prototype.
 
-## 速度与网络策略
+## Speed and network policy
 
-AirDrop 的 AWDL 信道与手机自己的 Wi-Fi / 热点互相影响，本模块按下表自动选择信道。**手机端实测，不是理论值。**
+AirDrop's AWDL channel interacts with the phone's own Wi-Fi / hotspot; this module selects the channel
+automatically as shown in the table below. **Measured on the phone, not theoretical values.**
 
-> 5GHz 信道取决于所在国家/地区（移动网络，其次 SIM 卡）：下表的 Ch 149 适用于中国、美国等；意大利、多数欧盟国家、英国、俄罗斯、土耳其等 Apple 设备使用 **Ch 44**。
-> 日本或无法确定国家时使用 Ch 6。国家表取自 Mosey 90343 的默认配置。Ch 44 仅在意大利的一台设备上验证过。
+> The 5 GHz channel depends on the country/region (mobile network, then SIM): Ch 149 in the table applies
+> to China, the US, and others; Italy, most EU countries, the UK, Russia, Turkey, and other regions with
+> Apple devices use **Ch 44**.
+> Japan or an undetermined country uses Ch 6. The country table comes from Mosey 90343's default
+> configuration. Ch 44 has only been verified on one device in Italy.
 >
-> 🇮🇹 In Italia AirDrop usa a 5 GHz il canale 44, non il 149: il modulo sceglie da solo in base al paese.
+> 🇮🇹 In Italy, AirDrop uses 5 GHz channel 44, not 149: the module chooses automatically based on the country.
 
-| 手机当前状态 | AWDL 信道 | 实测/预期速度 | 说明 |
+| Current phone state | AWDL channel | Measured/expected speed | Notes |
 | --- | --- | --- | --- |
-| Wi-Fi 关闭，无热点 | 5GHz Ch 149 | 约 10 MB/s（手机→Mac 32 MiB 实测 10.3 MB/s，Mac→手机约 5 MB/s） | 关闭 Wi-Fi 也能用，模块会绕过 Mosey 对 Wi-Fi 开关的等待 |
-| 连 2.4GHz Wi-Fi | 5GHz Ch 149 | 同上 | 最佳组合，STA 与 AWDL 不同频段，互不干扰 |
-| 连 5GHz Wi-Fi，策略为「传输期间暂停 5GHz Wi-Fi」（**默认**） | 5GHz Ch 149 | 同上 | 暂停手机连接路由器的 5GHz Wi-Fi，见下文 |
-| 连 5GHz Wi-Fi，策略为「保持 5GHz Wi-Fi 连接」 | 2.4GHz Ch 6 | 约 0.3~1 MB/s | 不断网，但慢。慢的原因在 Mac 一侧，见下文 |
-| 开 5GHz 热点 | 2.4GHz Ch 6 | 较慢 | 5GHz 热点与 5GHz AWDL 不能同时存在，AWDL 自动让出 |
-| 开 2.4GHz 热点 | 5GHz Ch 149 | 同「Wi-Fi 关闭」 | 异频段，可共存 |
+| Wi-Fi off, no hotspot | 5GHz Ch 149 | About 10 MB/s (32 MiB phone → Mac measured 10.3 MB/s, Mac → phone about 5 MB/s) | Works with Wi-Fi off; the module bypasses Mosey's wait for Wi-Fi to be enabled |
+| Connected to 2.4GHz Wi-Fi | 5GHz Ch 149 | Same as above | Best combination; STA and AWDL are on different bands, so they do not interfere |
+| Connected to 5GHz Wi-Fi, policy "Pause 5GHz Wi-Fi during transfers" (**default**) | 5GHz Ch 149 | Same as above | Pauses the phone's 5GHz connection to the router; see below |
+| Connected to 5GHz Wi-Fi, policy "Keep 5GHz Wi-Fi connected" | 2.4GHz Ch 6 | About 0.3–1 MB/s | No disconnection, but slow. The slowness is on the Mac side; see below |
+| 5GHz hotspot on | 2.4GHz Ch 6 | Slower | A 5GHz hotspot and 5GHz AWDL cannot coexist; AWDL yields automatically |
+| 2.4GHz hotspot on | 5GHz Ch 149 | Same as "Wi-Fi off" | Different bands, can coexist |
 
-### 「传输期间暂停 5GHz Wi-Fi」是什么意思
+### What does "Pause 5GHz Wi-Fi during transfers" mean?
 
-设置位置：WebUI → 设置 → 5GHz Wi-Fi 传输策略。默认即为此项。
+Setting location: WebUI → Settings → 5GHz Wi-Fi transfer policy. This is the default.
 
-- **只影响手机自己去连路由器的 5GHz Wi-Fi**（手机作为客户端），通过 `cmd wifi start-restricting-auto-join-to-subscription-id` 暂停自动加入。
-- **不影响手机热点**：热点开着、Mac 或手表已连到手机热点时，它们不会被断开。
-- 手机连的是 2.4GHz Wi-Fi 时什么都不做。
-- 开启 5GHz 热点、切回「保持 5GHz Wi-Fi 连接」或模块停止时，会自动恢复 Wi-Fi 自动连接。
-- 该策略并非只在文件传输的几秒内生效：只要模块在运行且手机连着 5GHz Wi-Fi，就会暂停它，之后手机会连回 2.4GHz 或保持断开。不想断开 5GHz Wi-Fi 的话请选「保持 5GHz Wi-Fi 连接」，代价是速度明显下降。
+- **Only affects the phone connecting to a router's 5GHz Wi-Fi** (phone as client), pausing auto-join via `cmd wifi start-restricting-auto-join-to-subscription-id`.
+- **Does not affect the phone hotspot**: if the hotspot is on and a Mac or watch is connected to the phone hotspot, they will not be disconnected.
+- Does nothing when the phone is connected to 2.4GHz Wi-Fi.
+- When starting a 5GHz hotspot, switching back to "Keep 5GHz Wi-Fi connected", or stopping the module, Wi-Fi auto-connect is restored automatically.
+- The policy does not apply only during the few seconds of a file transfer: as long as the module is running and the phone is connected to 5GHz Wi-Fi, it is paused, and the phone will later connect to 2.4GHz or stay disconnected. If you do not want to disconnect 5GHz Wi-Fi, choose "Keep 5GHz Wi-Fi connected", at the cost of a much lower speed.
 
-### 大文件快速发送
+### Fast sending for large files
 
-选择「保持 5GHz Wi-Fi 连接」时，从手机发送 5 MB 以上文件会临时切到 5GHz 信道，结束、取消或失败后自动切回 Ch 6。可在 WebUI 的同一页面关闭。
+When "Keep 5GHz Wi-Fi connected" is selected, sending files larger than 5 MB from the phone temporarily
+switches to the 5GHz channel, then automatically switches back to Ch 6 after completion, cancellation, or
+failure. It can be disabled on the same WebUI page.
 
-- PME110 实测（路由器 Ch 36，AWDL Ch 44，100 MB）：手机→Mac 12.4 MB/s。
-- Wi-Fi 不会断开，但驱动需在两个信道间切换，期间手机几乎无法上网。
-- 仅限从手机发送。接收大文件时，关闭手机 Wi-Fi 仍然最快。
+- PME110 measurement (router Ch 36, AWDL Ch 44, 100 MB): phone → Mac 12.4 MB/s.
+- Wi-Fi does not disconnect, but the driver must switch between the two channels; during that time the phone's Internet connection is almost unusable.
+- Sending from the phone only. When receiving large files, turning the phone's Wi-Fi off is still fastest.
 
-> 🇮🇹 I file oltre 5 MB inviati dal telefono usano il canale veloce senza scollegare il Wi-Fi. Durante l'invio Internet sul telefono quasi si ferma. In ricezione conviene ancora spegnere il Wi-Fi.
+> 🇮🇹 Files over 5 MB sent from the phone use the fast channel without disconnecting Wi-Fi. During sending, the phone's Internet connection almost stops. For receiving, turning Wi-Fi off is still faster.
 
-### 熄屏时暂停 AirDrop
+### Pausing AirDrop while the screen is off
 
-只要 AWDL 会话存在，MTK 的 `mosey_server` 就会持续占用约半个 CPU 核心（PME110 实测，熄屏且无传输时为 52%）。默认在熄屏 2 分钟后停止会话，亮屏后自动恢复，可在 WebUI 的「通用」中关闭。
+As long as an AWDL session exists, MTK's `mosey_server` continuously uses about half a CPU core (PME110
+measurement: 52% with the screen off and no transfer). By default, the session stops 2 minutes after the
+screen turns off and resumes automatically when the screen turns on; this can be disabled in WebUI → General.
 
-- 熄屏暂停期间，Apple 设备看不到手机；亮屏后需要几秒才会重新出现。
-- 传输进行中不会暂停，传输结束后重新计时。
-- 分享入口仅选择 Quick Share 时不适用。
+- While paused with the screen off, Apple devices cannot see the phone; after the screen turns on, it takes a few seconds to reappear.
+- It does not pause during an active transfer; the timer restarts after the transfer ends.
+- Not applicable when the share entry only selects Quick Share.
 
-> 🇮🇹 Il motore radio di MediaTek tiene occupato circa mezzo core finché AirDrop è attivo. Dopo 2 minuti a schermo spento la sessione si ferma e riparte alla riaccensione dello schermo. Si disattiva dalla WebUI, in «Generali».
+> 🇮🇹 The MediaTek radio engine occupies about half a core as long as AirDrop is active. After 2 minutes with the screen off, the session stops and resumes when the screen turns on. It can be disabled in the WebUI under "General".
 
-### 为什么 2.4GHz Ch 6 会慢
+### Why 2.4GHz Ch 6 is slow
 
-MTK Wonder 在 Ch 6 上的物理速率并不低（HT20 2SS MCS11，约 78 Mbps）。慢的原因是 Mac 一侧：Mac 自己连着 5GHz Wi-Fi 时，只给 AWDL 的 Ch 6 分配 16 个时隙中的 1~3 个，而且时隙零散，导致 TCP 重传和长时间等待。这不是手机端能单独修好的。
+MTK Wonder's physical rate on Ch 6 is not low (HT20 2SS MCS11, about 78 Mbps). The slowness is on the Mac
+side: when the Mac itself is connected to 5GHz Wi-Fi, it assigns only 1–3 of 16 time slots to AWDL Ch 6, and
+those slots are scattered, causing TCP retransmissions and long waits. This cannot be fixed on the phone side alone.
 
-### 已修复的问题
+### Fixed issues
 
-- **A-MSDU 丢包**：MTK Wonder 的 `wondertap0` 只支持 MTU 1500，Mosey 60715 默认开启 A-MSDU Jumbo 会导致大于 1500 字节的帧全部丢失。模块在 `StartMoseyConfig` 里固定 `daemon_amsdu=false`。
-- **5GHz 热点看不见**：AWDL 占着 5GHz 信道时，`ap0` 会一直卡在 `REQING_CHANNEL`，不发 Beacon。现在检测到 5GHz 热点后 AWDL 自动切到 Ch 6，热点约 46 ms 内恢复。
-- **开 5GHz 热点后发送一直「等待对方接收」**：Mosey 60715 的 `byo.a` 共存检查此前被错误的参数判断绕过。已按字节码修正，热点开着也能发送。
-- **2.4GHz 热点连不上**：之前热点频率未读出时被误判为 5GHz，导致 AWDL 不让出信道。现在会读取 SoftAP 配置的频段再判断。
-- **软重启后搜不到设备、手机卡顿**：软重启会清掉对 Mosey 的系统挂载，Mosey 降级为普通应用，缺少 `BLUETOOTH_PRIVILEGED`、`NETWORK_FACTORY` 等权限。安装时会从本机已安装的 Mosey 生成系统特权层（不下载、不随包携带厂商 APK），并随包提供权限白名单 XML。
-- **重启 `mosey_server` 后速度异常**：`mosey0` 地址变化后会重建 NetworkAgent。
-- **Mosey `90343` 适配与异常熔断（`v1.1.11`–`v1.1.12`）**：适配 Play 商店更新的 `90343`（`1.0.1019059359`），修复 `ProviderApi.nativeReceiveBusy()` / `receiveExists()` 字段映射，并在 `discovery-guard.sh` 内置版本校验与连续报错自动停机熔断（WebUI 首页显示错误详情）。
-- **同一台苹果设备重复显示（`v1.1.13`）**：`OShareBridge` 新增物理设备去重（优先按 `deviceId`，兜底按 `name + model + type`），不顶替正在传输中的记录。
-- **`send returned 13` 过期目标报错（`v1.1.14`）**：`Mosey` 返回 `13`（找不到对应活跃控制器）时自动从列表移除该失效目标并提示「设备状态已过期，请稍后重试」。
-- **冷启动握手风暴与首次打开发现不稳定（`v1.1.17`–`v1.1.19`）**：`BridgeMessenger` 改为复用单例 `server` `Messenger` 并去重重复 `attach()`，每次打开互传强制下发 `discover_start`，通道启动后 `600ms` 防抖补发发现脉冲。`mosey` 就绪后打开分享面板约 `0.26~0.54s` 即可发现设备。
+- **A-MSDU packet loss**: MTK Wonder's `wondertap0` supports only MTU 1500; Mosey 60715 enables A-MSDU Jumbo by default, causing all frames larger than 1500 bytes to be dropped. The module fixes `daemon_amsdu=false` in `StartMoseyConfig`.
+- **5GHz hotspot invisible**: While AWDL occupies the 5GHz channel, `ap0` stays stuck in `REQING_CHANNEL` and never sends Beacons. Now, when a 5GHz hotspot is detected, AWDL automatically switches to Ch 6, and the hotspot recovers in about 46 ms.
+- **Sending stays at "Waiting for recipient" after turning on a 5GHz hotspot**: Mosey 60715's `byo.a` coexistence check was previously bypassed by an incorrect parameter test. It has been fixed according to the bytecode, so sending works with the hotspot on.
+- **Cannot connect to a 2.4GHz hotspot**: Previously, when the hotspot frequency could not be read, it was misjudged as 5GHz, so AWDL did not yield the channel. Now it reads the SoftAP configured band before deciding.
+- **Cannot find devices after a soft reboot, phone sluggish**: A soft reboot clears the system mounts for Mosey, downgrading Mosey to a normal app missing permissions such as `BLUETOOTH_PRIVILEGED` and `NETWORK_FACTORY`. The installer generates a privileged system layer from the locally installed Mosey (no download, no vendor APK bundled) and ships permission allowlist XML.
+- **Abnormal speed after restarting `mosey_server`**: The NetworkAgent is recreated after the `mosey0` address changes.
+- **Mosey `90343` adaptation and error circuit breaker (`v1.1.11`–`v1.1.12`)**: Adds support for the Play Store update `90343` (`1.0.1019059359`), fixes the `ProviderApi.nativeReceiveBusy()` / `receiveExists()` field mappings, and adds built-in version validation and automatic stop circuit breaker on repeated errors in `discovery-guard.sh` (error details are shown on the WebUI home page).
+- **Duplicate display of the same Apple device (`v1.1.13`)**: `OShareBridge` adds physical-device deduplication (preferring `deviceId`, falling back to `name + model + type`) without replacing records that are currently transferring.
+- **`send returned 13` stale-target error (`v1.1.14`)**: When `Mosey` returns `13` (active controller not found), the stale target is automatically removed from the list and the message "Device state expired, please try again later" is shown.
+- **Cold-start handshake storm and unstable first discovery after opening (`v1.1.17`–`v1.1.19`)**: `BridgeMessenger` now reuses a singleton `server` `Messenger` and deduplicates repeated `attach()` calls; every time sharing is opened it forces `discover_start`, and after channel startup it debounces and resends discovery pulses after `600ms`. After `mosey` is ready, opening the share panel discovers devices in about `0.26–0.54s`.
 
-### KernelSU「Kernel umount」
+### KernelSU "Kernel umount"
 
-在内核 `ab16372235` 的 PME110（KernelSU-Next + Hybrid Mount）上，Mosey 曾在启动时崩溃，
-日志为 `GraphicsEnvironment.queryAngleChoice` 的 `NullPointerException`：「Kernel umount」对 Mosey 隐藏了本模块挂载的 APK。
-仅对 Mosey 关闭卸载后，崩溃不再出现（仅在一台设备上验证）。模块现在每次启动时会自动为 Mosey 设置该例外，
-全局选项和其他应用不受影响；需要支持 `ksud profile get/set` 的 KernelSU-Next，否则请在管理器中为 Mosey 手动关闭「卸载模块」。
+On a PME110 running kernel `ab16372235` (KernelSU-Next + Hybrid Mount), Mosey once crashed at startup with
+a `NullPointerException` in `GraphicsEnvironment.queryAngleChoice`: "Kernel umount" hid the module-mounted
+APKs from Mosey. Disabling umount for Mosey only stopped the crash (verified on one device only). The module
+now automatically sets this exception for Mosey on every boot without affecting the global option or other
+apps; it requires KernelSU-Next with `ksud profile get/set` support, otherwise manually disable "Umount
+modules" for Mosey in the manager.
 
-> 🇮🇹 **Nota:** con KernelSU-Next, «Kernel umount» nascondeva a Mosey gli APK montati dal modulo e la faceva
-> andare in crash (`NullPointerException` in `GraphicsEnvironment.queryAngleChoice`). Con l'esclusione per la sola Mosey
-> il crash non è più comparso (verificato su un solo telefono). Ora il modulo la imposta da solo a ogni avvio, senza
-> toccare l'opzione globale né le altre app. Serve un `ksud` con `profile get/set`; altrimenti va impostata a mano
-> nel manager, disattivando «Umount modules» per Mosey.
+> 🇮🇹 **Note:** with KernelSU-Next, "Kernel umount" hid the APKs mounted by the module from Mosey and made it
+> crash (`NullPointerException` in `GraphicsEnvironment.queryAngleChoice`). With the exception for Mosey only,
+> the crash no longer occurred (verified on a single phone). The module now sets it automatically on every boot
+> without touching the global option or other apps. It requires a `ksud` with `profile get/set`; otherwise set
+> it manually in the manager by disabling "Umount modules" for Mosey.
 
-### 语言与 Wi-Fi 国家码
+### Language and Wi-Fi country code
 
-- 桥接在 OShare / Mosey 中显示的文字跟随系统语言，覆盖 ColorOS 提供的 26 种翻译，其余回退到英语（维吾尔语、藏语用简体中文，佛得角克里奥尔语用葡萄牙语）。
-  译文在 `Translations.java` 中，未经母语者校对，欢迎修正。WebUI 使用相同的语言规则，译文在 `webui/src/translations.ts` 中（同样未经校对，开源许可页仅有中英文）；安装脚本和日志目前仍为中文。
-- AWDL 的国家码取自移动网络，其次 SIM 卡，再次 Wi-Fi 驱动；都没有时使用 `CN`。守护进程拒绝该国家码时会自动用 `CN` 重试。
+- The text shown by the bridge in OShare / Mosey follows the system language, covering the 26 translations provided by ColorOS, falling back to English for the rest (Uyghur and Tibetan use Simplified Chinese; Cape Verdean Creole uses Portuguese).
+  Translations are in `Translations.java` and have not been reviewed by native speakers; corrections are welcome. The WebUI uses the same language rules, with translations in `webui/src/translations.ts` (also unreviewed; the open-source license page only has Chinese and English); installer scripts and logs are still in Chinese for now.
+- The AWDL country code comes from the mobile network, then the SIM card, then the Wi-Fi driver; if none is available, `CN` is used. If the daemon rejects that country code, it automatically retries with `CN`.
 
-> 🇮🇹 **Nota:** i testi del ponte seguono la lingua di sistema; il paese Wi-Fi viene da rete mobile, SIM o driver Wi-Fi, con `CN` come ripiego.
-> Anche la WebUI segue la lingua di sistema. Messaggi di installazione e log restano per ora in cinese.
+> 🇮🇹 **Note:** the bridge's text follows the system language; the Wi-Fi country comes from the mobile network, SIM, or Wi-Fi driver, with `CN` as a fallback.
+> The WebUI also follows the system language. Installation messages and logs remain in Chinese for now.
 
-### 使用注意
+### Usage notes
 
-- 请保持手机 **蓝牙开启**。Wi-Fi 可开可关。
-- 刚软重启完前 **20~30 秒** `mosey` 正在做首次冷启动初始化，这期间打开互传可能暂时搜不到设备（不会报错）；等它就绪后再打开即可秒出。
-- 底层 `mosey0` 存在或界面能发现 Mac，并不代表发送条件已经满足，请以实际收发为准。
-- 附近有其他 Mac 时，它们可能成为 AWDL 主控并压缩 Ch 149 的时隙，起步几秒偶尔偏慢，传输开始后会恢复。
-- 软重启（KernelSU）可以使用；**不要整机重启**，临时 root 会丢失。
-- **尚未在冷启动（整机重启并重新获取 root）后做完整验收**，这一点仍需要在具备持久 root 的设备上验证。
+- Keep the phone's **Bluetooth on**. Wi-Fi can be on or off.
+- During the first **20–30 seconds** after a soft reboot, `mosey` is performing initial cold-start initialization; opening sharing during this time may temporarily fail to find devices (without showing an error); wait until it is ready, then opening it shows devices instantly.
+- The existence of the underlying `mosey0` or the UI discovering a Mac does not mean the sending conditions are met; rely on actual send/receive results.
+- When other Macs are nearby, they may become the AWDL master and compress Ch 149 time slots, so startup may occasionally be slow for a few seconds, recovering once the transfer starts.
+- Soft reboot (KernelSU) can be used; **do not reboot the whole phone**, as temporary root will be lost.
+- **Full acceptance after a cold boot (whole-device reboot and re-acquiring root) has not been completed yet**; this still needs validation on a device with persistent root.
 
-Mac 的接收提示由 macOS 呈现。实测曾遇到状态栏软件影响提示，关闭该软件后接收弹窗恢复；
-不应据此更换手机驱动。
+Mac receive prompts are shown by macOS. In testing, a status-bar utility affected the prompt; closing that
+utility restored the receive popup. Do not replace the phone driver based on this.
 
-## 构建
+## Build
 
-源码包含完整桥接 Java 工程、WebUI、安装脚本和 MTK 绑定源码，私钥与设备输入不入库。
-需要 JDK 21、Android SDK Platform 36 / Build Tools 37.0.0、Node.js 与 npm。
+The source includes the complete bridge Java project, WebUI, installer scripts, and MTK binding source;
+private keys and device inputs are not committed.
+Requires JDK 21, Android SDK Platform 36 / Build Tools 37.0.0, Node.js, and npm.
 
 ```sh
 cd webui
@@ -198,45 +231,50 @@ npm run build
 cd ..
 cp -R webui/dist/. module/webroot/
 
-# 指向自己的私钥和密码文件，切勿提交私钥。
+# Point to your own private key and password file; never commit the private key.
 export OPAIR_KEYSTORE=/absolute/private/release.p12
 export OPAIR_PASSWORD_FILE=/absolute/private/release.password
 export OPAIR_LINEAGE="$PWD/tools/pme110/signing-lineage.bin"
 python3 tools/pme110/build.py bridge
 python3 tools/pme110/check_runtime.py module/companion/OShareAirDrop.apk
-# 连接测试手机，实际执行不读取缓存的设备列表与接收界面解析：
+# Connect a test phone and run uncached send/receive resolution:
 python3 tools/pme110/smoke_android.py
 
-# 按 kernel/mtk-pme110/README.md 构建精确内核绑定，分别放入
-# module/kernel/15865446/、module/kernel/16966461/ 与 module/kernel/16372235/。
+# Build the exact-kernel bindings per kernel/mtk-pme110/README.md and place them in
+# module/kernel/15865446/, module/kernel/16966461/, and module/kernel/16372235/.
 python3 tests/pme110/test_migration.py
 
-# 下载并校验上游 v1.1.20 的 Mosey 90343 / mosey_server / libmosey_daemon_ffi.so
+# Download and verify Mosey 90343 / mosey_server / libmosey_daemon_ffi.so from upstream v1.1.20
 python3 tools/pme110/fetch_bundle.py
 
-# 生成可直接刷入的完整包（含厂商运行时），输出 build/OPAirDrop-PME110-v<版本>.zip
+# Build a directly flashable full package (with vendor runtime), output build/OPAirDrop-PME110-v<version>.zip
 python3 tools/pme110/build.py package-full
 
-# 如只需要不含厂商文件的迁移包：
+# If you only need the vendor-less migration package:
 python3 tools/pme110/build.py package
 ```
 
-依赖版本和 SHA256 固定在 `tools/pme110/build.py`。桥接从源码编译，不再替换已有 APK 的 DEX。
-发布版使用 weijuns 的独立签名，公开证书链允许从早期实验签名升级；证书链不包含私钥。
-其他维护者需要自己的签名，并清除 `OPAIR_LINEAGE` 或提供自己的合法轮换链；本仓库的证书链
-只适用于 weijuns 的发布私钥。没有匹配的签名或合法轮换链时，不能直接覆盖本项目 APK。
+Dependency versions and SHA256 values are pinned in `tools/pme110/build.py`. The bridge is compiled from
+source; it no longer replaces the DEX of an existing APK.
+Official releases use weijuns's independent signature, and the public certificate lineage allows upgrading
+from early experimental signatures; the lineage does not contain the private key.
+Other maintainers need their own signature and must clear `OPAIR_LINEAGE` or provide their own valid rotation
+lineage; this repository's lineage only applies to weijuns's release private key. Without a matching signature
+or valid rotation lineage, the APK from this project cannot be installed as an update over an existing one.
 
-旧 Qualcomm 代码和说明作为上游参考保留，不进入 PME110 迁移包。
-原说明见 [UPSTREAM-README.md](docs/UPSTREAM-README.md)，本分支以本页及 `tools/pme110/` 为准。
+Legacy Qualcomm code and documentation are retained as upstream reference and are not included in the PME110
+migration package. See [UPSTREAM-README.md](docs/UPSTREAM-README.md) for the original documentation; this
+branch's README and `tools/pme110/` are authoritative.
 
-## 致谢与许可
+## Acknowledgements and licenses
 
-- **TimelessU / Weverses — [OPAirDrop](https://github.com/Weverses/OPAirDrop)**：原项目、OShare 桥接、接收界面和 WebUI。
-- **34306 — [AirDropVivoCN](https://github.com/34306/AirDropVivoCN)**：早期研究、部署及 Wonder 运行时绑定思路。
-- **fei-ke — [Unlock CN GMS](https://github.com/fei-ke/unlock-cn-gms)**：国行 GMS 解锁方案；本分支沿用 OPAirDrop 的 feature 过滤实现并注明来源。
-- **thelok1s / mosey-extended、FeelLiao / mosey-bada** 及其他上游研究者：部署和服务接入参考。
-- **libxposed / LSPosed、LuckyPray / DexKit、Vue、miuix-vue、KernelSU**：运行及构建依赖。
+- **TimelessU / Weverses — [OPAirDrop](https://github.com/Weverses/OPAirDrop)**: original project, OShare bridge, receive UI, and WebUI.
+- **34306 — [AirDropVivoCN](https://github.com/34306/AirDropVivoCN)**: early research, deployment, and Wonder runtime binding ideas.
+- **fei-ke — [Unlock CN GMS](https://github.com/fei-ke/unlock-cn-gms)**: Mainland China GMS unlock solution; this branch follows OPAirDrop's feature-filtering implementation and credits the source.
+- **thelok1s / mosey-extended, FeelLiao / mosey-bada**, and other upstream researchers: deployment and service integration references.
+- **libxposed / LSPosed, LuckyPray / DexKit, Vue, miuix-vue, KernelSU**: runtime and build dependencies.
 
-用户态适配和脚本按 GPL-3.0-only；内核绑定按 GPL-2.0-only；其他文件保留原许可。
-厂商组件不因本项目开源而变为 GPL。详见 [LICENSE](LICENSE)、[LICENSING.md](LICENSING.md)、
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。本项目与 Apple、Google、OPPO / Oplus 无官方隶属或背书关系。
+Userspace adaptation and scripts are under GPL-3.0-only; kernel bindings are under GPL-2.0-only; other files
+retain their original licenses. Vendor components do not become GPL because this project is open source.
+See [LICENSE](LICENSE), [LICENSING.md](LICENSING.md), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+for details. This project is not officially affiliated with or endorsed by Apple, Google, or OPPO / Oplus.
