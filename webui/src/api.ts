@@ -1,3 +1,4 @@
+import {t} from './text';
 export type Toggle='on'|'off';
 export type Scope='auto'|'same149';
 export type Profile='fast'|'vht'|'on'|'off';
@@ -22,35 +23,35 @@ export class ApiError extends Error {constructor(public code:number,message:stri
 const command='/system/bin/sh /data/adb/modules/opairshare_pme110/bin/settings.sh';
 const historyCommand='/system/bin/sh /data/adb/modules/opairshare_pme110/bin/speed-history.sh status';
 let serial=0;
-export function validate(config:Config):void {for(const k of Object.keys(allowed) as (keyof Config)[]) if(!allowed[k].includes(config[k]))throw new ApiError(2,'设置值超出允许范围');}
+export function validate(config:Config):void {for(const k of Object.keys(allowed) as (keyof Config)[]) if(!allowed[k].includes(config[k]))throw new ApiError(2,t('err_failed'));}
 export function nameHex(value:string):string {
- if([...value].length>64||[...value].some(c=>{const n=c.codePointAt(0)!;return n<32||(n>=127&&n<=159)||n===0x2028||n===0x2029||(n>=0xd800&&n<=0xdfff);}))throw new ApiError(2,'名称最多 64 个字符，不能包含换行或控制字符');
+ if([...value].length>64||[...value].some(c=>{const n=c.codePointAt(0)!;return n<32||(n>=127&&n<=159)||n===0x2028||n===0x2029||(n>=0xd800&&n<=0xdfff);}))throw new ApiError(2,t('err_name'));
  return [...new TextEncoder().encode(value)].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 export function directoryHex(path:string):string {
  if(!path)return '';
  const bytes=new TextEncoder().encode(path),parts=path.split('/');
- if(bytes.length>512||!['Download','Documents'].includes(parts[0]!)||/[\u0000-\u001f\u007f-\u009f\u2028\u2029\ud800-\udfff]/u.test(path)||parts.some(p=>!p||p.startsWith('.')||p.endsWith('.')||p!==p.trim()||/[<>:"\\|?*]/.test(p)||new TextEncoder().encode(p).length>200))throw new ApiError(2,'请输入 Download 或 Documents 下的目录，不能包含隐藏目录、非法字符或路径跳转');
+ if(bytes.length>512||!['Download','Documents'].includes(parts[0]!)||/[\u0000-\u001f\u007f-\u009f\u2028\u2029\ud800-\udfff]/u.test(path)||parts.some(p=>!p||p.startsWith('.')||p.endsWith('.')||p!==p.trim()||/[<>:"\\|?*]/.test(p)||new TextEncoder().encode(p).length>200))throw new ApiError(2,t('err_dir'));
  return [...bytes].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 export function configOf(s:Config & {coexist_requested?:Toggle}):Config{return {coexist:s.coexist_requested??s.coexist,scope:s.scope,profile:s.profile,autostart:s.autostart};}
 export function equal(a:Config,b:Config):boolean{return Object.keys(allowed).every(k=>a[k as keyof Config]===b[k as keyof Config]);}
 function parseStatus(text:string):Status {
- let data;try{data=JSON.parse(text)}catch{throw new ApiError(-3,'模块状态无法解析，请确认配套后端版本')}
- if(!data||typeof data!=='object')throw new ApiError(-3,'模块状态无法解析，请确认配套后端版本');
+ let data;try{data=JSON.parse(text)}catch{throw new ApiError(-3,t('err_reply'))}
+ if(!data||typeof data!=='object')throw new ApiError(-3,t('err_reply'));
  validate(configOf(data));
- if(!shareModes.includes(data.share_mode)||!shareModes.includes(data.share_mode_active))throw new ApiError(-3,'分享入口无法解析，请确认配套后端版本');
- if(['airdrop_name','airdrop_name_default','airdrop_name_custom'].some(k=>typeof data[k]!=='string'))throw new ApiError(-3,'名称设置无法解析，请确认配套后端版本');
- if(typeof data.receive_directory!=='string')throw new ApiError(-3,'接收目录无法解析，请确认配套后端版本');
+ if(!shareModes.includes(data.share_mode)||!shareModes.includes(data.share_mode_active))throw new ApiError(-3,t('err_reply'));
+ if(['airdrop_name','airdrop_name_default','airdrop_name_custom'].some(k=>typeof data[k]!=='string'))throw new ApiError(-3,t('err_reply'));
+ if(typeof data.receive_directory!=='string')throw new ApiError(-3,t('err_reply'));
  return data;
 }
 async function exec(args:string):Promise<string>{
  const bridge=(window as any).ksu;
- if(typeof bridge?.exec!=='function')throw new ApiError(-1,'请从支持模块 WebUI 的 Root 管理器或兼容 WebUI 宿主打开本模块');
+ if(typeof bridge?.exec!=='function')throw new ApiError(-1,t('err_host'));
  return new Promise((resolve,reject)=>{
   const key=`opairshare_miuix_${Date.now()}_${serial++}`;
-  const timer=setTimeout(()=>{delete (window as any)[key];reject(new ApiError(-2,'管理器响应超时，保存结果未确认，请刷新后核对。'));},20000);
-  (window as any)[key]=(errno:number,stdout:string,stderr:string)=>{clearTimeout(timer);delete (window as any)[key];if(errno!==0)reject(new ApiError(errno,stderr||stdout||'模块操作失败'));else resolve(stdout);};
+  const timer=setTimeout(()=>{delete (window as any)[key];reject(new ApiError(-2,t('err_saved')));},20000);
+  (window as any)[key]=(errno:number,stdout:string,stderr:string)=>{clearTimeout(timer);delete (window as any)[key];if(errno!==0)reject(new ApiError(errno,stderr||stdout||t('err_failed')));else resolve(stdout);};
   try{bridge.exec(args==='history'?historyCommand:`${command} ${args}`,'{}',key);}catch(e){clearTimeout(timer);delete (window as any)[key];reject(e);}
  });
 }
@@ -59,17 +60,17 @@ export const API={
  async followOShare(enabled:boolean):Promise<Status>{
   const value=enabled?'on':'off';
   const actual=parseStatus(await exec('follow-oshare '+value));
-  if(actual.follow_oshare!==value)throw new ApiError(-4,'接收范围设置未生效，请刷新核对');
+  if(actual.follow_oshare!==value)throw new ApiError(-4,t('err_saved'));
   return actual;
  },
- async saveShareMode(mode:ShareMode):Promise<Status>{if(!shareModes.includes(mode))throw new ApiError(2,'分享入口超出允许范围');const actual=parseStatus(await exec(`share-mode ${mode}`));if(actual.share_mode!==mode)throw new ApiError(-4,'分享入口读回结果与保存值不一致，请刷新核对');return actual;},
- async saveWifi5gMode(mode:Wifi5gMode):Promise<Status>{if(!wifi5gModes.includes(mode))throw new ApiError(2,'5GHz Wi-Fi 策略超出允许范围');const actual=parseStatus(await exec(`wifi5g-mode ${mode}`));if(actual.wifi5g_mode!==mode)throw new ApiError(-4,'5GHz Wi-Fi 策略读回结果与保存值不一致，请刷新核对');return actual;},
- async saveFastSend(enabled:boolean):Promise<Status>{const value=enabled?'on':'off';const actual=parseStatus(await exec(`fast-send ${value}`));if(actual.fast_send!==value)throw new ApiError(-4,'快速发送设置未生效，请刷新核对');return actual;},
- async save(config:Config):Promise<Status>{validate(config);const actual=parseStatus(await exec(`apply ${config.coexist} ${config.scope} ${config.profile} ${config.autostart}`));if(!equal(configOf(actual),config))throw new ApiError(-4,'读回设置与保存值不一致，请核对');return actual;},
- async saveName(value:string):Promise<Status>{const name=value.trim();const hex=nameHex(name);const actual=parseStatus(await exec(hex?`name-set ${hex}`:'name-reset'));if(actual.airdrop_name_custom!==name)throw new ApiError(-4,'名称读回结果与保存值不一致，请刷新核对');return actual;},
- async saveDirectory(value:string):Promise<Status>{const path=value.trim();const hex=directoryHex(path);const actual=parseStatus(await exec(hex?`receive-directory-set ${hex}`:'receive-directory-reset'));if(actual.receive_directory!==path)throw new ApiError(-4,'目录读回结果与保存值不一致，请刷新核对');return actual;},
- async history():Promise<HistoryData>{const value=JSON.parse(await exec('history'));if(!Array.isArray(value.history)||!value.live)throw new ApiError(-5,'速度记录无法解析');return value;},
- async exportLogs(summary=false):Promise<string>{const data=JSON.parse(await exec(summary?'export-summary':'export-logs'));if(typeof data.path!=='string'||!data.path.startsWith('/sdcard/Download/OPAirShare/'))throw new ApiError(-6,'日志导出路径无效');return data.path;},
+ async saveShareMode(mode:ShareMode):Promise<Status>{if(!shareModes.includes(mode))throw new ApiError(2,t('err_failed'));const actual=parseStatus(await exec(`share-mode ${mode}`));if(actual.share_mode!==mode)throw new ApiError(-4,t('err_saved'));return actual;},
+ async saveWifi5gMode(mode:Wifi5gMode):Promise<Status>{if(!wifi5gModes.includes(mode))throw new ApiError(2,t('err_failed'));const actual=parseStatus(await exec(`wifi5g-mode ${mode}`));if(actual.wifi5g_mode!==mode)throw new ApiError(-4,t('err_saved'));return actual;},
+ async saveFastSend(enabled:boolean):Promise<Status>{const value=enabled?'on':'off';const actual=parseStatus(await exec(`fast-send ${value}`));if(actual.fast_send!==value)throw new ApiError(-4,t('err_saved'));return actual;},
+ async save(config:Config):Promise<Status>{validate(config);const actual=parseStatus(await exec(`apply ${config.coexist} ${config.scope} ${config.profile} ${config.autostart}`));if(!equal(configOf(actual),config))throw new ApiError(-4,t('err_saved'));return actual;},
+ async saveName(value:string):Promise<Status>{const name=value.trim();const hex=nameHex(name);const actual=parseStatus(await exec(hex?`name-set ${hex}`:'name-reset'));if(actual.airdrop_name_custom!==name)throw new ApiError(-4,t('err_saved'));return actual;},
+ async saveDirectory(value:string):Promise<Status>{const path=value.trim();const hex=directoryHex(path);const actual=parseStatus(await exec(hex?`receive-directory-set ${hex}`:'receive-directory-reset'));if(actual.receive_directory!==path)throw new ApiError(-4,t('err_saved'));return actual;},
+ async history():Promise<HistoryData>{const value=JSON.parse(await exec('history'));if(!Array.isArray(value.history)||!value.live)throw new ApiError(-5,t('err_reply'));return value;},
+ async exportLogs(summary=false):Promise<string>{const data=JSON.parse(await exec(summary?'export-summary':'export-logs'));if(typeof data.path!=='string'||!data.path.startsWith('/sdcard/Download/OPAirShare/'))throw new ApiError(-6,t('err_reply'));return data.path;},
  logs():Promise<string>{return exec('logs');}
 };
 
