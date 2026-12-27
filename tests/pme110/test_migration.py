@@ -151,15 +151,17 @@ dumpsys() { echo 'Hidden system packages: versionCode=27391 minSdk=36'; }
         result = self.run_installer()
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(self.grants.read_text().split(), expected)
-        self.assertFalse((self.root/'data/adb/opairshare_pme110/mosey-grants-pending').exists())
 
-    def test_denied_permission_is_reported_and_left_for_boot(self):
+    def test_denied_permission_is_reported_without_blocking_install(self):
         self.environment['TEST_DENY_GRANT'] = 'android.permission.NEARBY_WIFI_DEVICES'
         result = self.run_installer()
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn('NEARBY_WIFI_DEVICES', result.stdout)
         self.assertIn('android.permission.ACCESS_MEDIA_LOCATION', self.grants.read_text())
-        self.assertTrue((self.root/'data/adb/opairshare_pme110/mosey-grants-pending').exists())
+
+    def test_boot_regrants_permissions_before_restarting_mosey(self):
+        start = (ROOT/'module/bin/start.sh').read_text()
+        self.assertLess(start.index('\ngrant_mosey_permissions'), start.index('am force-stop'))
 
     def test_package_requires_every_kernel_module(self):
         common = (ROOT/'module/bin/common.sh').read_text()

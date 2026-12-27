@@ -33,8 +33,8 @@ mosey_version_supported() {
 }
 # default-permissions only applies on first boot or a build upgrade, so an
 # already provisioned phone needs explicit grants for the same permission list.
-# Failures are retried at boot: an overlay-only Mosey is not registered yet
-# while the module is being installed.
+# Called on every boot too: a Mosey mounted by this module can be registered as
+# a new package after a reboot, which silently drops all earlier grants.
 grant_mosey_permissions() {
     grant_xml=$MODDIR/privapp/etc/default-permissions/default-permissions-opairshare-mosey.xml
     grant_list=$(sed -n 's/.*<permission name="\([A-Za-z0-9_.]*\)".*/\1/p' "$grant_xml" 2>/dev/null)
@@ -45,12 +45,7 @@ grant_mosey_permissions() {
             printf '%s: %s\n' "$grant_name" "$grant_output" >> "$STATE/mosey-install.log"
         }
     done
-    if [ -n "$grant_list" ] && [ -z "$grant_failed" ]; then
-        rm -f "$STATE/mosey-grants-pending"
-        return 0
-    fi
-    touch "$STATE/mosey-grants-pending"
-    return 1
+    [ -n "$grant_list" ] && [ -z "$grant_failed" ]
 }
 DAEMON_SHA=c56a69c00500d3bf91063560e2452b4d6e216ff63b659831b3cae2f01e75d827
 FFI_SHA=ec8f58c686046788bacb628793c83c28f7659e524cf23afaf5511bf32af5447a

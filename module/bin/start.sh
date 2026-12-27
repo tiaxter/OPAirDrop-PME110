@@ -62,9 +62,7 @@ sh "$MODDIR/bin/install-oshare.sh" "$MODDIR" boot || {
     rc=$?
     echo "$(date '+%F %T') install-oshare.sh returned $rc; continuing startup"
 }
-if [ -f "$STATE/mosey-grants-pending" ]; then
-    grant_mosey_permissions || echo "$(date '+%F %T') Mosey permissions not granted:${grant_failed:- unknown}; continuing startup"
-fi
+grant_mosey_permissions || echo "$(date '+%F %T') Mosey permissions not granted:${grant_failed:- unknown}; continuing startup"
 setprop debug.opairshare.autodiscovery 1
 setprop debug.opairshare.nativenet 1
 setprop debug.opairshare.receiveonly 0

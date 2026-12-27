@@ -52,7 +52,7 @@ KernelSU 中统一显示 **OPAirDrop PME110**，模块 ID 为 `opairshare_pme110
 
 1. 确认已安装并启用 **Zygisk、LSPosed 与系统挂载元模块**（如 Hybrid Mount）。
 2. 在 KernelSU 安装最新完整发布包 `OPAirDrop-PME110-v1.1.19.zip`（内置已验证的 Mosey `90343` 全套分包与 MTK 原厂运行时，Git 源码不含厂商二进制）。
-3. 安装器会自动校验设备和内核、将 Mosey 锁定为 `90343`（若此前被 Play 商店自动升级到未支持版本，会先回退再安装），并准备权限白名单与 GMS 配置，自动授予 Mosey 所需的运行时权限（失败时在下次启动重试）。
+3. 安装器会自动校验设备和内核、将 Mosey 锁定为 `90343`（若此前被 Play 商店自动升级到未支持版本，会先回退再安装），并准备权限白名单与 GMS 配置，自动授予 Mosey 所需的运行时权限（每次启动时重新确认）。
 4. 三个旧模块与桥接 APK 会备份到 `/data/adb/opairshare_pme110/backups/`，路径记录在 `latest-backup`。
 5. 完成后旧模块标记为停用并待移除，在下一次软重启/启动由 KernelSU 完成替换。
    当前会话的挂载、原厂服务和已加载驱动继续保留，不会被安装器中断。
