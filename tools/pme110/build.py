@@ -11,6 +11,7 @@ import subprocess
 import urllib.request
 import zipfile
 from check_runtime import verify_runtime_apk
+from vendor_bundle import verify_bundle
 
 ROOT = Path(__file__).resolve().parents[2]
 PROPS = dict(line.split('=', 1) for line in (ROOT/'module/module.prop').read_text().splitlines() if '=' in line)
@@ -160,10 +161,13 @@ def package_full(bundle_path: str):
     for required in REQUIRED_OUTPUTS:
         if not (module/required).is_file():
             raise SystemExit(f'Missing build output: {required}')
-    for required in ['runtime/mosey_server', 'runtime/lib64/libmosey_daemon_ffi.so',
-                     'system/system_ext/priv-app/MoseyApp/base.apk']:
-        if not (bundle/required).is_file():
-            raise SystemExit(f'Missing bundle input: {bundle/required}')
+    try:
+        vendor_count = verify_bundle(bundle)
+    except ValueError as error:
+        raise SystemExit(
+            f'Invalid vendor bundle {bundle}: {error}\n'
+            'Run python3 tools/pme110/fetch_bundle.py to download the verified upstream files.'
+        ) from error
     license_dir = module/'licenses'
     license_dir.mkdir(exist_ok=True)
     for name in ['LICENSE', 'LICENSING.md', 'THIRD_PARTY_NOTICES.md']:
@@ -186,7 +190,7 @@ def package_full(bundle_path: str):
         url = f'https://github.com/{REPOSITORY}/releases/download/v{VERSION}/{output.name}'
         (ROOT/'build/update.json').write_text(json.dumps(dict(version=VERSION, versionCode=CODE,
             zipUrl=url, changelog=f'https://github.com/{REPOSITORY}/releases/download/v{VERSION}/changelog.md'), indent=2)+'\n')
-        print(f'Packaged full {output.name}: {digest(output)}')
+        print(f'Packaged full {output.name} ({vendor_count} verified vendor files): {digest(output)}')
 
 
 if __name__ == '__main__':

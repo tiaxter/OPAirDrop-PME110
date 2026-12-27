@@ -4,13 +4,19 @@ First release of the tiaxter fork. Tested on a PME110 with kernel ab16372235 and
 
 **Before installing**
 
-- The package contains no Google or MediaTek files. The phone must already have a working Mosey and
-  MediaTek runtime, for example from the upstream full package.
+- The full package (`OPAirDrop-PME110-v1.2.0.zip`) bundles the verified Mosey 90343 app and the
+  MediaTek runtime (`mosey_server`, `libmosey_daemon_ffi.so`), so it can be installed on a fresh
+  device. The `-migration.zip` variant still contains no Google or MediaTek files and requires an
+  existing working Mosey and MediaTek runtime.
 - The bridge app is signed with a different key. When coming from an upstream version, uninstall
   `com.tlsu.oshareairdrop` first, then check its LSPosed scope (OShare and Mosey).
 
 **New**
 
+- Plug-and-play full package with verified upstream v1.1.20 vendor files (Mosey 90343 splits,
+  `mosey_server`, `libmosey_daemon_ffi.so`). `tools/pme110/fetch_bundle.py` downloads and verifies
+  the pinned upstream release into `local-inputs/pme110-bundle/`; `package-full` validates every
+  vendor file before building `build/OPAirDrop-PME110-v<version>.zip`.
 - Support for kernel ab16372235.
 - The bridge and the WebUI follow the system language (26 languages, not reviewed by native speakers).
 - The 5 GHz AirDrop channel follows the country (44 or 149).

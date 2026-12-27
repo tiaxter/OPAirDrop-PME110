@@ -72,6 +72,14 @@ sdkmanager \
 
 当前 callback 构建器对应 Mosey60715。原版 APK、splits 和构建时使用的服务文件应来自同一套适配记录。`local-inputs/reference-r27/` 保存原平台的参考依赖与文件布局。
 
+PME110 完整包使用已固定校验和的上游 `v1.1.20` Release 厂商文件。执行以下命令会下载 Release、校验整包 SHA256，并把 Mosey `90343` 分包、权限/VINTF 配置、`mosey_server` 与 `libmosey_daemon_ffi.so` 解压到 `local-inputs/pme110-bundle/`（默认位置，已被 Git 忽略）：
+
+```sh
+python3 tools/pme110/fetch_bundle.py
+```
+
+`tools/pme110/build.py package-full` 会再次逐文件校验该 bundle 后才装配完整 ZIP；`package` 仍生成不含厂商文件的迁移 ZIP。
+
 ## 3. WebUI
 
 ```sh

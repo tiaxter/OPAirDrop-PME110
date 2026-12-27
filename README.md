@@ -51,11 +51,11 @@ KernelSU 中统一显示 **OPAirDrop PME110**，模块 ID 为 `opairshare_pme110
 ## 安装与升级
 
 1. 确认已安装并启用 **Zygisk、LSPosed 与系统挂载元模块**（如 Hybrid Mount）。
-   > **本分支（tiaxter）的发布包不含 Google / MTK 厂商文件**：需要设备上已有可用的 Mosey 与 MTK 运行时
-   > （例如先安装过上游完整包）。更新时会沿用当前模块的 Mosey 系统层。桥接 APK 使用不同签名，
-   > 从上游版本切换前须先卸载 `com.tlsu.oshareairdrop`。
-2. 首次准备设备时，在 KernelSU 安装上游最新完整发布包 `OPAirDrop-PME110-v1.1.19.zip`（内置已验证的 Mosey `90343` 全套分包与 MTK 原厂运行时，Git 源码不含厂商二进制）。
-3. 安装器会自动校验设备和内核、将 Mosey 锁定为 `90343`（若此前被 Play 商店自动升级到未支持版本，会先回退再安装），并准备权限白名单与 GMS 配置，自动授予 Mosey 所需的运行时权限（每次启动时重新确认）。
+   > 完整发布包已内置经校验的 Mosey `90343` 全套分包与 MTK 原厂运行时，可直接全新安装。
+   > 若从上游版本切换，桥接 APK 使用不同签名，安装前须先卸载 `com.tlsu.oshareairdrop`。
+   > 不带厂商文件的 `-migration.zip` 仅用于已有 Mosey / MTK 运行时的设备迁移升级。
+2. 在 KernelSU 安装本项目的完整发布包 `OPAirDrop-PME110-v<版本>.zip`（例如 `OPAirDrop-PME110-v1.2.0.zip`）。
+3. 安装器会自动校验设备和内核、安装并锁定内置的 Mosey `90343`（若此前被 Play 商店自动升级到未支持版本，会先回退再安装），并准备权限白名单与 GMS 配置，自动授予 Mosey 所需的运行时权限（每次启动时重新确认）。
 4. 三个旧模块与桥接 APK 会备份到 `/data/adb/opairshare_pme110/backups/`，路径记录在 `latest-backup`。
 5. 完成后旧模块标记为停用并待移除，在下一次软重启/启动由 KernelSU 完成替换。
    当前会话的挂载、原厂服务和已加载驱动继续保留，不会被安装器中断。
@@ -66,8 +66,10 @@ KernelSU 中统一显示 **OPAirDrop PME110**，模块 ID 为 `opairshare_pme110
 root 与模块加载条件的启动中生效。重新获取临时 root 属于你的 root 环境，不由本项目处理。
 在新模块完成接管前，不能把安装成功等同于冷启动验证完成。
 
-发布包不携带厂商 Mosey APK、daemon 或 FFI，安装时从自己的已有环境校验或导入。
-缺少输入时停止安装并保留旧模块，不下载替代文件。
+完整发布包携带经 SHA256 校验的 Mosey APK / splits、`mosey_server` 与 `libmosey_daemon_ffi.so`，
+无需预先安装上游包。厂商文件只从固定版本的上游 Release 获取，不随 Git 源码提交；
+源码构包时由 `tools/pme110/fetch_bundle.py` 下载校验到 `local-inputs/pme110-bundle/`。
+不带厂商文件的 `-migration.zip` 仍会从已有环境校验或导入，缺少输入时停止安装并保留旧模块。
 
 若要取消尚未生效的迁移，先在管理器移除新模块，并恢复三个旧模块的启用状态、取消待移除。
 旧 Stack 的全局杀服务卸载脚本已改名为 `uninstall.sh.pre-unify`，原文件也完整保存在备份中。
@@ -208,6 +210,14 @@ python3 tools/pme110/smoke_android.py
 # 按 kernel/mtk-pme110/README.md 构建精确内核绑定，分别放入
 # module/kernel/15865446/、module/kernel/16966461/ 与 module/kernel/16372235/。
 python3 tests/pme110/test_migration.py
+
+# 下载并校验上游 v1.1.20 的 Mosey 90343 / mosey_server / libmosey_daemon_ffi.so
+python3 tools/pme110/fetch_bundle.py
+
+# 生成可直接刷入的完整包（含厂商运行时），输出 build/OPAirDrop-PME110-v<版本>.zip
+python3 tools/pme110/build.py package-full
+
+# 如只需要不含厂商文件的迁移包：
 python3 tools/pme110/build.py package
 ```
 
