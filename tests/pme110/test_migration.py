@@ -135,6 +135,21 @@ dumpsys() { echo 'Hidden system packages: versionCode=27391 minSdk=36'; }
         self.assertEqual((self.mod/'runtime/lib64/libmosey_daemon_ffi.so').read_text(),
                          'fixture libmosey_daemon_ffi.so')
 
+    def test_update_without_vendor_files_keeps_mosey_from_running_module(self):
+        previous = self.root/'data/adb/modules/opairshare_pme110/system/system_ext'
+        (previous/'priv-app/MoseyApp').mkdir(parents=True)
+        for name in ['base.apk', 'split_config.en.apk']:
+            (previous/'priv-app/MoseyApp'/name).write_text(name)
+        (previous/'etc/vintf/manifest').mkdir(parents=True)
+        (previous/'etc/vintf/manifest/manifest_mosey.xml').write_text('manifest')
+        result = self.run_installer()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        updated = self.mod/'system/system_ext'
+        for name in ['base.apk', 'split_config.en.apk']:
+            self.assertEqual((updated/'priv-app/MoseyApp'/name).read_text(), name)
+        self.assertTrue((updated/'etc/vintf/manifest/manifest_mosey.xml').is_file())
+        self.assertTrue((updated/'etc/permissions/privapp-permissions-opairshare-mosey.xml').is_file())
+
     def test_first_install_without_existing_bridge(self):
         self.environment['TEST_BRIDGE'] = ''
         result = self.run_installer()

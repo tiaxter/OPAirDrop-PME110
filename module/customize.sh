@@ -102,6 +102,15 @@ if [ ! -f "$BUNDLED_RUNTIME/mosey_server" ] || [ "$EXPECTED_MOSEY" != 60715 ]; t
 fi
 # Preserve GMS policy by regenerating copies of known configuration files only.
 sh "$MODPATH/bin/gms.sh" prepare "$MODPATH" || abort "GMS 配置准备失败"
+# When updating with a package that has no vendor files, the running module is what mounts
+# Mosey. Carry its system layer over, or Mosey would lose its privileges after the next boot.
+PREVIOUS_SYSTEM=/data/adb/modules/opairshare_pme110/system
+if [ ! -f "$BUNDLED_MOSEY_DIR/base.apk" ] && [ -f "$PREVIOUS_SYSTEM/system_ext/priv-app/MoseyApp/base.apk" ]; then
+    mkdir -p "$MODPATH/system"
+    cp -R "$PREVIOUS_SYSTEM/." "$MODPATH/system/" || abort "沿用旧模块的 Mosey 系统层失败"
+    cp -R "$MODPATH/privapp/." "$MODPATH/system/" || abort "权限白名单复制失败"
+    ui_print "- 已沿用当前模块的 Mosey 系统特权层"
+fi
 # Soft reboots drop the earlier privileged mount of Mosey, which downgrades it to a
 # plain user app (no BLUETOOTH_PRIVILEGED / NETWORK_FACTORY -> no discovery, no mosey0).
 # When no system copy exists, stage the already-installed Mosey APKs from this device
